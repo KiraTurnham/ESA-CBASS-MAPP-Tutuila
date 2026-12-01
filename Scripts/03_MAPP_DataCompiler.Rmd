@@ -439,7 +439,7 @@ cluster_cols <- c(
   "Phenotype II"  = "orange",
   "Phenotype III" = "cyan"
 )
-symbiont_cols <- c("Durusdinium trenchii" = "#2E8B57")
+symbiont_cols <- c("Durusdinium trenchii" = "black")
 # =========================================================================
 # 2. BUILD BASE GGTREE WITH SPP LEAF SHAPES
 # =========================================================================
@@ -466,10 +466,10 @@ p_tree <- ggtree(my_hclust2) %<+% meta_tree +
 # ========================================================================
 # Track 1: Phenotype (K=3)
 df_k3 <- meta_tree %>% 
-  dplyr::select(SampleID_clean, `Phenotype (K=3)` = K_3_label) %>%
+  dplyr::select(SampleID_clean, `Phenotype (K=4)` = K_3_label) %>%
   column_to_rownames("SampleID_clean")
 
-p_tree1 <- gheatmap(p_tree, df_k3, offset = 50, width = 0.05, colnames_angle = 90, colnames_offset_y = 0.5) +
+p_tree1 <- gheatmap(p_tree, df_k4, offset = 50, width = 0.05, colnames_angle = 90, colnames_offset_y = 0.5) +
   scale_fill_manual(values = cluster_cols, name = "Phenotype (K=3)")
 
 # Track 2: Symbiont Species
@@ -491,7 +491,7 @@ df_host <- meta_tree %>%
 
 p_final <- gheatmap(p_tree4, df_host, offset = 250, width = 0.05, colnames_angle = 90, colnames_offset_y = 0.5) +
   scale_fill_manual(values = species_colors, name = "Host Species")
-
+plot(p_final)
 # =========================================================================
 # 4. SAVE HIGH-RES PLOT
 # =========================================================================
