@@ -8,6 +8,7 @@ library(ggplot2)
 library(here)
 library(patchwork)
 library(CBASSED50)
+library(purrr)
 
 # -----------------------------------------------------------------------------
 # 1. LOAD PREPROCESSED DATA & FIT GLOBAL MODELS
@@ -408,7 +409,7 @@ print(fig_s1_aligned)
 
 ggsave(
   here("Outputs", "Figure_S1_DRC_Ribbons_RawPoints.pdf"),
-  fig_s1_points,
+  #fig_s1_points,
   width = 10,
   height = 10,
   device = "pdf"
