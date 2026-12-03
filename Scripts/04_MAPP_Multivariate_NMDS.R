@@ -72,7 +72,7 @@ spp_pairwise <- pairwise.adonis2(
 )
 
 # View the results
-print(site_pairwise)
+print(spp_pairwise)
 
 # Run pairwise PERMANOVA between all site pairs
 site_pairwise <- pairwise.adonis2(
@@ -83,7 +83,7 @@ site_pairwise <- pairwise.adonis2(
 )
 
 # View the results
-print(spp_pairwise)
+print(site_pairwise)
 # =========================================================================
 # 3. nMDS & Trait Vector Fitting
 # =========================================================================
