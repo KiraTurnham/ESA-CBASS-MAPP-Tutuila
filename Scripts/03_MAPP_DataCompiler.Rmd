@@ -391,6 +391,11 @@ print(table(meta_filteredK2$K_3, meta_filteredK2$Species))
 
 print(table(meta_filteredK2$K_3, meta_filteredK2$Species, meta_filteredK2$Site))
 
+cat("\n--- K_4 CLUSTER DISTRIBUTION ACROSS SPECIES ---\n")
+print(table(meta_filteredK2$K_4, meta_filteredK2$Species))
+
+print(table(meta_filteredK2$K_4, meta_filteredK2$Species, meta_filteredK2$Site))
+
 ```
 
 
@@ -413,6 +418,7 @@ save(
 )
 ```
 
+#making dendrogram
 ```{r}
 library(tidyverse)
 library(ggtree)
