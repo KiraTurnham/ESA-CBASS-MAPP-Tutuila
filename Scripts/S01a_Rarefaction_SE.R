@@ -8,6 +8,7 @@ library(rstudioapi)
 library(RColorBrewer)
 library(CBASSED50) #Voolstra R package
 library(stringr)
+library(lmerTest)
 
 # 1. Source prep script and load shapefile
 source(here("Scripts", "00_visualization_prep.R"))
@@ -116,6 +117,10 @@ for (round in 1:ROUNDS){
 dim(BIC_df)
 BIC_df=BIC_df %>% distinct()
 dim(BIC_df)
+####### check if ed50 changes:
+mod_rare_ed50 <- lmer(ED50 ~ factor(Nt) + (1 | Genotype), data = BIC_df %>% filter(Nt > 3))
+anova(mod_rare_ed50)
+
 ########################################
 save_rarefaction_data <- function(df, filepath = "./Data/Rarefaction_Results.csv") {
   df %>%
