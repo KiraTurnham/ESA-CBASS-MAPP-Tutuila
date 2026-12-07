@@ -14,7 +14,8 @@ library(dplyr)
 library(pairwiseAdonis)
 
 source(here("Scripts/00_visualization_prep.R"))
-load(here("Outputs", "photophys_preprocessed_data2.RData"))
+load(here("Outputs/iqr_winsor/", "photophys_preprocessed_data2.RData"))
+#load(here("Outputs/iqr_removal/", "photophys_preprocessed_data2.RData"))
 metric_lookup<-read.csv(here("Data","MAPP_Metric_Lookup_Table_Compact.csv"))
 
 ##############################################################################
@@ -33,7 +34,9 @@ anova_bd_site <- anova(bd_filtered_site)
 cat("\n--- FILTERED species DISPERSION TEST p-value:", anova_bd[1, "Pr(>F)"], "---\n")
 #pass
 cat("\n--- FILTERED site DISPERSION TEST p-value:", anova_bd_site[1, "Pr(>F)"], "---\n")
-#does NOT pass
+#pass for IQR filtered df
+#passes for winsor IQR filtered df
+#does not pass for no IQR filtering
 
 # # spp PERMANOVA
 # permanova_filtered <- adonis2(
@@ -45,7 +48,12 @@ cat("\n--- FILTERED site DISPERSION TEST p-value:", anova_bd_site[1, "Pr(>F)"], 
 # cat("\n--- FILTERED PERMANOVA RESULTS ---\n")
 # print(permanova_filtered)
 
-meta_filtered2$Site_factor <- as.factor(meta_filtered2$Site)
+meta_filtered2 <- meta_filtered2 %>%
+  mutate(
+    Site    = factor(as.character(Site), levels = c("1", "3", "4", "5", "7", "9", "10", "11")),
+    Species = factor(as.character(Species), levels = c("ICRA", "AGLO", "AABR", "AHYA"))
+  )
+stopifnot(identical(rownames(permanova_matrix_filtered2), meta_filteredK2$SampleID_clean))
 
 # type 1 species and site global PERMANOVA
 permanova_spp_filtered2 <- adonis2(
@@ -106,43 +114,47 @@ ef_filtered2 <- envfit(
   permanova_matrix_filtered2,
   permutations = 999
 )
-saveRDS(ef_filtered2, here("Outputs", "ef_filtered2.rds"))
-
-vector_scores2 <- as.data.frame(scores(ef_filtered2, display = "vectors"))
-vector_scores2$Metric <- rownames(vector_scores2)
-vector_scores2$r2     <- ef_filtered2$vectors$r
-vector_scores2$p_val  <- ef_filtered2$vectors$pvals
-
-vector_scores2 <- vector_scores2 %>%
-  left_join(metric_families, by = "Metric")
-
-# Filter top metric drivers
-top_vectors2 <- vector_scores2 %>%
-  filter(p_val < 0.002) %>%
-  arrange(desc(r2)) %>%
-  head(6)
-
-cat("\n--- TOP METRIC DRIVERS OF FILTERED ORDINATION ---\n")
-print(top_vectors2)
+saveRDS(ef_filtered2, here("Outputs/iqr_winsor/", "ef_filtered2.rds"))
 
 nmds_scores2 <- as.data.frame(scores(nmds_filtered, display = "sites")) %>%
   mutate(SampleID_clean = rownames(permanova_matrix_filtered2)) %>%
   left_join(meta_filteredK2, by = "SampleID_clean")
 
+# Join lookup table directly to vector_scores2
+vector_scores2 <- as.data.frame(scores(ef_filtered2, display = "vectors")) %>%
+  rownames_to_column("Metric") %>%
+  mutate(
+    r2    = ef_filtered2$vectors$r,
+    p_val = ef_filtered2$vectors$pvals
+  ) %>%
+  left_join(metric_lookup, by = c("Metric" = "Metric.Name"))
+
+#Filter top metric drivers
+top_vectors2 <- vector_scores2 %>%
+  filter(p_val < 0.002) %>%
+  arrange(desc(r2)) %>%
+  head(5)
+
+#Calculate arrow scaling
 max_site_coord   <- max(abs(c(nmds_scores2$NMDS1, nmds_scores2$NMDS2)))
 max_vector_coord <- max(sqrt(top_vectors2$NMDS1^2 + top_vectors2$NMDS2^2))
 arrow_mult       <- (max_site_coord * 0.8) / max_vector_coord
 
+#Build clean labels & categories directly from lookup columns
+# Match each Root.Metric to the exact key name defined in metric_colors
 top_vectors_clean2 <- top_vectors2 %>%
   mutate(
-    Metric_Category = Family, 
-    Trait_Family    = str_extract(Metric, "(?i)(mQuant|qqP|mqP|ppq|mpq|qP|rqm|qm|rABQ|ABQ|Sigma|Tau1|Tau2|NPQ|nCon)"),
-    Phase           = str_extract(Metric, "^[A-Za-z0-9]+"),
-    Clean_Label     = case_when(
-      !is.na(Trait_Family) & !is.na(Phase) ~ paste0(Trait_Family, " (", Phase, ")"),
-      !is.na(Trait_Family)                 ~ Trait_Family,
-      TRUE                                 ~ Metric
+    Trait_Family = Root.Metric,
+    Phase = case_when(
+      !is.na(Comparison.Point.B) & Comparison.Point.B != "" ~ paste0(Phase...Comparison.Point.A, " vs ", Comparison.Point.B),
+      !is.na(Phase...Comparison.Point.A) & Phase...Comparison.Point.A != "" ~ Phase...Comparison.Point.A,
+      TRUE ~ str_extract(Metric, "^[A-Za-z0-9]+")
     ),
+    Metric_Category = sapply(Root.Metric, function(rm) {
+      hit <- names(metric_colors)[startsWith(names(metric_colors), paste0(rm, " ")) | names(metric_colors) == rm]
+      if (length(hit) > 0) hit[1] else "Other Metric"
+    }),
+    Clean_Label  = paste0(Trait_Family, " (", Phase, ")"),
     NMDS1_scaled = NMDS1 * arrow_mult,
     NMDS2_scaled = NMDS2 * arrow_mult
   )
@@ -153,10 +165,10 @@ top_vectors_merged2 <- top_vectors2 %>%
 print(top_vectors_merged2)
 write.csv(
   top_vectors_merged2,
-  file = here("Outputs", "Table_Top_Vectors2.csv"),
+  file = here("Outputs/iqr_winsor/", "Table_Top_Vectors2.csv"),
   row.names = FALSE
 )
-saveRDS(top_vectors_merged2, file = here("Outputs", "top_vectors2.rds"))
+saveRDS(top_vectors_merged2, file = here("Outputs/iqr_winsor/", "top_vectors2.rds"))
 
 ############################################
 #plot w no ellipses
@@ -223,7 +235,7 @@ spp <- ggplot() +
     stroke = 4,    
     show.legend = FALSE
   ) +
-  scale_fill_manual(values = centroid_colors, limits = species_order) +
+ # scale_fill_manual(values = centroid_colors, limits = species_order) +
   #scale_shape_manual(values = custom_shapes, name = "Site") +
   scale_color_manual(
     name   = "Species",
@@ -286,29 +298,33 @@ k3_centroids <- nmds_scores2 %>%
     .groups = "drop"
   )
 
+# prep labels
+nmds_scores2 <- nmds_scores2 %>%
+  mutate(
+    Cluster_Label = roman_map[as.character(K_3)],
+    Cluster_Label = factor(Cluster_Label, levels = target_levels),
+    Site          = factor(as.character(Site), levels = c("1", "3", "4", "5", "7", "9", "10", "11"))
+  )
+
+# calc centroids
+k3_centroids <- nmds_scores2 %>%
+  filter(!is.na(Cluster_Label)) %>%
+  group_by(Cluster_Label) %>%
+  summarize(
+    NMDS1 = mean(NMDS1, na.rm = TRUE),
+    NMDS2 = mean(NMDS2, na.rm = TRUE),
+    .groups = "drop"
+  )
+
 kplot <- ggplot() +
-  # Points: Color by Species, Shape by Site
+  # Points: Color/Fill by Phenotype (Cluster_Label), Shape by Species
   geom_point(
     data = nmds_scores2, 
-    aes(x = NMDS1, y = NMDS2, color = Cluster_Label, fill=Cluster_Label, shape = Species), 
+    aes(x = NMDS1, y = NMDS2, color = Cluster_Label, fill = Cluster_Label, shape = Species), 
     size = 3, 
     alpha = 0.5
   ) + 
-  # scale_shape_manual(values = species_shapes, limits = species_order, labels = species_labels) +
-  scale_color_manual(values = cluster_colors, limits = target_levels, name = "Photophysiological Phenotype") +
-  scale_fill_manual(values = cluster_colors, limits = target_levels, name = "Photophysiological Phenotype") +
-  scale_shape_manual(
-    name   = "Species",
-    values = species_shapes, 
-    limits = species_order, 
-    labels = species_labels
-  ) +
-  # 
-  # # Scale layer for Ellipses (K_3 functional clusters)
-  # new_scale_color() +
-  # new_scale_fill() +
-  # 
-  # 95% Confidence Ellipses
+  # Confidence Ellipses
   stat_ellipse(
     data = nmds_scores2 %>% filter(!is.na(Cluster_Label)),
     aes(x = NMDS1, y = NMDS2, color = Cluster_Label, fill = Cluster_Label),
@@ -316,7 +332,6 @@ kplot <- ggplot() +
     alpha = 0.1, 
     level = 0.7
   ) +
-  
   # Centroid Markers
   geom_point(
     data = k3_centroids,
@@ -326,40 +341,34 @@ kplot <- ggplot() +
     stroke = 4, 
     show.legend = FALSE
   ) +
-  scale_color_manual(values = cluster_colors, limits = target_levels, name = "Photophysiological Phenotype") +
-  scale_fill_manual(values = cluster_colors, limits = target_levels, name = "Photophysiological Phenotype") +
+  # Use phenotype_colors (which matches target_levels: "Phenotype I", "II", "III")
+  scale_color_manual(values = phenotype_colors, limits = target_levels, name = "Photophysiological Phenotype") +
+  scale_fill_manual(values = phenotype_colors, limits = target_levels, name = "Photophysiological Phenotype") +
+  scale_shape_manual(
+    name   = "Species",
+    values = species_shapes, 
+    limits = species_order, 
+    labels = species_labels
+  ) +
   # Scale layer for envfit vectors
   new_scale_color() +
   geom_segment(
     data = top_vectors_clean2, 
-    aes(x = 0, y = 0, xend = NMDS1_scaled, yend = NMDS2_scaled,  color = Metric_Category),
+    aes(x = 0, y = 0, xend = NMDS1_scaled, yend = NMDS2_scaled, color = Metric_Category),
     arrow = arrow(length = unit(0.20, "cm")), 
     linewidth = 1
   ) +
-  # Replace geom_text() and ggrepel::geom_text_repel() with this single layer:
-  # ggrepel::geom_text_repel(
-  #   data = top_vectors_clean2,
-  #   aes(x = NMDS1_scaled * 1.01, y = NMDS2_scaled * 1.01, label = Metric),
-  #   size = 3,
-  #   #fontface = "bold",
-  #   box.padding = 0.5,
-  #   point.padding = 0.3,
-  #   segment.color = "grey50",  # Draws a subtle line connecting label to vector tip if pushed far
-  #   segment.size = 0.3,
-  #   max.overlaps = Inf        # Ensures all 6 labels get rendered
-  # ) +
   scale_color_manual(values = metric_colors, name = "Trait Family", drop = FALSE) +
-  # Formatting
   coord_cartesian(clip = "off") +
-  theme_classic()+
+  theme_classic() +
   theme(
-    legend.position = "none",
+    legend.position = "right",
     legend.title    = element_text(face = "bold", size = 11),
-    legend.text     = element_text(size = 11))+
+    legend.text     = element_text(size = 11)
+  ) +
   labs(
-    # title = "Hclust Groupings (K = 3)", 
-    x     = "nMDS Dimension 1", 
-    y     = "nMDS Dimension 2"
+    x = "nMDS Dimension 1", 
+    y = "nMDS Dimension 2"
   );kplot
 ##########
 # combined_plot <- (spp + kplot) +
