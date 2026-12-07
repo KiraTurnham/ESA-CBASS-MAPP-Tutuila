@@ -181,6 +181,21 @@ longphoto <- photophys %>%
   )
 #############################CHANGE
 # Systematically filter extreme outliers across ALL metrics
+longphoto_clean <- longphoto %>%
+  group_by(metric, col, stage) %>%
+  mutate(
+    Q1 = quantile(Value, 0.25, na.rm = TRUE),
+    Q3 = quantile(Value, 0.75, na.rm = TRUE),
+    IQR = Q3 - Q1,
+    lower_bound = Q1 - 3 * IQR, # Use 3.0 * IQR for conservative filtering
+    upper_bound = Q3 + 3 * IQR
+  ) %>%
+  filter(Value >= lower_bound & Value <= upper_bound) %>%
+  ungroup() %>%
+  dplyr::select(-Q1, -Q3, -IQR, -lower_bound, -upper_bound)
+
+#instead:
+# Systematically winsorize extreme curve-fit outliers across ALL metrics (species-blind)
 # longphoto_clean <- longphoto %>%
 #   group_by(metric, col, stage) %>%
 #   mutate(
@@ -193,21 +208,6 @@ longphoto <- photophys %>%
 #   filter(Value >= lower_bound & Value <= upper_bound) %>%
 #   ungroup() %>%
 #   dplyr::select(-Q1, -Q3, -IQR, -lower_bound, -upper_bound)
-
-#instead:
-# Systematically winsorize extreme curve-fit outliers across ALL metrics (species-blind)
-longphoto_clean <- longphoto %>%
-  group_by(metric, col, stage) %>%
-  mutate(
-    Q1 = quantile(Value, 0.25, na.rm = TRUE),
-    Q3 = quantile(Value, 0.75, na.rm = TRUE),
-    IQR = Q3 - Q1,
-    lower_bound = Q1 - 3 * IQR,
-    upper_bound = Q3 + 3 * IQR,
-    Value = pmin(pmax(Value, lower_bound), upper_bound)
-  ) %>%
-  ungroup() %>%
-  dplyr::select(-Q1, -Q3, -IQR, -lower_bound, -upper_bound)
 
 # Re-pivot to wide format after outlier filtering
 widephoto2 <- longphoto_clean %>%
@@ -375,14 +375,14 @@ fit_cbb2 <- pvclust(
   t(permanova_matrix_filtered2),
   method.hclust = "ward.D2",
   method.dist   = "canberra",
-  nboot         = 10000,
+  nboot         = 100,
   parallel      = FALSE
 )
 
-load(here("Outputs", "photophys_preprocessed_data2.RData"))
+#load(here("Outputs", "photophys_preprocessed_data2.RData"))
 
 # get hclust tree from pvclust fit
-my_hclust2 <- fit_cbb2$hclust2
+my_hclust2 <- fit_cbb2$hclust
 original_labels <- my_hclust2$labels # SampleIDs (e.g., "11_AABR_1")
 
 # extract cluster across K = 2 through K = 15
@@ -393,6 +393,7 @@ k_lookup2 <- as.data.frame(k_matrix2) %>%
   rename_with(~ paste0("K_", 2:15)) %>%
   rownames_to_column("SampleID_clean") %>%
   mutate(across(starts_with("K_"), ~ factor(paste0("Cluster_", .x))))
+
 
 # join all K_2 through K_15 cluster columns into meta_filtered
 meta_filteredK2 <- meta_filtered2 %>%
@@ -429,90 +430,112 @@ save(
   meta_filtered2,
   meta_filteredK2,
   fit_cbb2,
-  file = here("Outputs", "photophys_preprocessed_data2.RData")
+  file = here("Outputs/iqr_removal", "photophys_preprocessed_data2.RData")
 )
 ```
 
-#making dendrogram
+
 ```{r}
+# Making Annotated Dendrogram
 library(tidyverse)
 library(ggtree)
 library(ggnewscale)
 library(here)
 
+source(here("Scripts", "00_visualization_prep.R"))
+load(here("Outputs", "photophys_preprocessed_data2.RData"))
+
+# Extract hclust tree from winsorized pvclust fit
+my_hclust2 <- fit_cbb2$hclust
+
 # =========================================================================
 # 1. PREPARE METADATA DATAFRAME
 # =========================================================================
-# Ensure meta_filteredK has clean factors and labels
+# Keep K_3 as raw Cluster_1 / Cluster_2 / Cluster_3; format display labels in plot scales
 meta_tree <- meta_filteredK2 %>%
   mutate(
-    # Format K_3 labels to match roman_map ("Phenotype I", "Phenotype II", "Phenotype III")
-    K_3_label = roman_map[as.character(K_3)],
-    K_3_label = factor(K_3_label, levels = c("Phenotype I", "Phenotype II", "Phenotype III")),
-    Symbiont  = "Durusdinium trenchii",
-    Site      = as.factor(Site),
-    Species   = as.factor(Species)
+    K_3      = factor(as.character(K_3), levels = phenotype_order),
+    Symbiont = "Durusdinium trenchii",
+    Site     = factor(as.character(Site)),
+    Species  = factor(as.character(Species))
   )
 
-# Set Cluster Colors
-cluster_cols <- c(
-  "Phenotype I"   = "violet",
-  "Phenotype II"  = "orange",
-  "Phenotype III" = "cyan"
-)
 symbiont_cols <- c("Durusdinium trenchii" = "black")
+
 # =========================================================================
-# 2. BUILD BASE GGTREE WITH SPP LEAF SHAPES
+# 2. BUILD BASE GGTREE WITH SPECIES SHAPES & SITE FILL
 # =========================================================================
-# Convert hclust tree directly to a ggtree object
+# Note: species_shapes (22, 23, 24, 25) support both border color and fill
 p_tree <- ggtree(my_hclust2) %<+% meta_tree +
-  geom_tippoint(aes(shape = Species, fill = Site), size = 2.5) +
-  scale_fill_manual(values = site_colors) +
-  scale_shape_manual(values = species_shapes) +
-  theme_tree2() +
-  labs(title = "Photophysiological Dendrogram (ggtree Alignment)")
-# =========================================================================
-# 2. BUILD BASE GGTREE WITH SITE LEAF SHAPES
-# =========================================================================
-# Convert hclust tree directly to a ggtree object
-p_tree <- ggtree(my_hclust2) %<+% meta_tree +
-  geom_tippoint(aes(shape = Site), size = 2.5) +
-  scale_color_manual(values = site_colors) +
-  scale_shape_manual(values = site_shapes) +
+  geom_tippoint(aes(shape = Species, fill = Site), color = "black", size = 2.5) +
+  scale_fill_manual(values = site_colors, name = "Site") +
+  scale_shape_manual(
+    values = species_shapes,
+    limits = species_order,
+    labels = species_labels,
+    name   = "Host Species"
+  ) +
+  guides(fill = guide_legend(override.aes = list(shape = 21))) +
   theme_tree2() +
   labs(title = "Photophysiological Dendrogram (ggtree Alignment)")
 
 # =========================================================================
 # 3. ATTACH COLOR HEATMAP TILES TO LEAVES (MATCHED BY SampleID_clean)
-# ========================================================================
-# Track 1: Phenotype (K=3)
-df_k3 <- meta_tree %>% 
-  dplyr::select(SampleID_clean, `Phenotype (K=4)` = K_3_label) %>%
+# =========================================================================
+# Track 1: Photophysiological Phenotype (K = 3)
+p_tree1 <- p_tree + new_scale_fill()
+
+df_k3 <- meta_tree %>%
+  dplyr::select(SampleID_clean, `Phenotype (K=3)` = K_3) %>%
   column_to_rownames("SampleID_clean")
 
-p_tree1 <- gheatmap(p_tree, df_k4, offset = 50, width = 0.05, colnames_angle = 90, colnames_offset_y = 0.5) +
-  scale_fill_manual(values = cluster_cols, name = "Phenotype (K=3)")
+p_tree2 <- gheatmap(
+  p_tree1, df_k3,
+  offset = 50, width = 0.05,
+  colnames_angle = 90, colnames_offset_y = 0.5
+) +
+  scale_fill_manual(
+    values = cluster_colors,
+    limits = phenotype_order,
+    labels = phenotype_labels,
+    name   = "Photophysiological Phenotype"
+  )
 
 # Track 2: Symbiont Species
-p_tree2 <- p_tree1 + new_scale_fill()
+p_tree3 <- p_tree2 + new_scale_fill()
 
-df_sym <- meta_tree %>% 
-  dplyr::select(SampleID_clean, `Symbiont Species` = Symbiont) %>% 
+df_sym <- meta_tree %>%
+  dplyr::select(SampleID_clean, `Symbiont Species` = Symbiont) %>%
   column_to_rownames("SampleID_clean")
 
-p_tree3 <- gheatmap(p_tree2, df_sym, offset = 150, width = 0.05, colnames_angle = 90, colnames_offset_y = 0.5) +
+p_tree4 <- gheatmap(
+  p_tree3, df_sym,
+  offset = 150, width = 0.05,
+  colnames_angle = 90, colnames_offset_y = 0.5
+) +
   scale_fill_manual(values = symbiont_cols, name = "Symbiont Species")
 
 # Track 3: Host Species
-p_tree4 <- p_tree3 + new_scale_fill()
+p_tree5 <- p_tree4 + new_scale_fill()
 
-df_host <- meta_tree %>% 
-  dplyr::select(SampleID_clean, `Host Species` = Species) %>% 
+df_host <- meta_tree %>%
+  dplyr::select(SampleID_clean, `Host Species` = Species) %>%
   column_to_rownames("SampleID_clean")
 
-p_final <- gheatmap(p_tree4, df_host, offset = 250, width = 0.05, colnames_angle = 90, colnames_offset_y = 0.5) +
-  scale_fill_manual(values = species_colors, name = "Host Species")
+p_final <- gheatmap(
+  p_tree5, df_host,
+  offset = 250, width = 0.05,
+  colnames_angle = 90, colnames_offset_y = 0.5
+) +
+  scale_fill_manual(
+    values = species_colors,
+    limits = species_order,
+    labels = species_labels,
+    name   = "Host Species"
+  )
+
 plot(p_final)
+
 # =========================================================================
 # 4. SAVE HIGH-RES PLOT
 # =========================================================================
@@ -522,5 +545,6 @@ plot(p_final)
 #   width    = 12,
 #   height   = 10,
 #   units    = "in"
-#)
+# )
 ```
+
