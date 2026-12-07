@@ -181,16 +181,31 @@ longphoto <- photophys %>%
   )
 #############################CHANGE
 # Systematically filter extreme outliers across ALL metrics
+# longphoto_clean <- longphoto %>%
+#   group_by(metric, col, stage) %>%
+#   mutate(
+#     Q1 = quantile(Value, 0.25, na.rm = TRUE),
+#     Q3 = quantile(Value, 0.75, na.rm = TRUE),
+#     IQR = Q3 - Q1,
+#     lower_bound = Q1 - 3 * IQR, # Use 3.0 * IQR for conservative filtering
+#     upper_bound = Q3 + 3 * IQR
+#   ) %>%
+#   filter(Value >= lower_bound & Value <= upper_bound) %>%
+#   ungroup() %>%
+#   dplyr::select(-Q1, -Q3, -IQR, -lower_bound, -upper_bound)
+
+#instead:
+# Systematically winsorize extreme curve-fit outliers across ALL metrics (species-blind)
 longphoto_clean <- longphoto %>%
   group_by(metric, col, stage) %>%
   mutate(
     Q1 = quantile(Value, 0.25, na.rm = TRUE),
     Q3 = quantile(Value, 0.75, na.rm = TRUE),
     IQR = Q3 - Q1,
-    lower_bound = Q1 - 3 * IQR, # Use 3.0 * IQR for conservative filtering
-    upper_bound = Q3 + 3 * IQR
+    lower_bound = Q1 - 3 * IQR,
+    upper_bound = Q3 + 3 * IQR,
+    Value = pmin(pmax(Value, lower_bound), upper_bound)
   ) %>%
-  filter(Value >= lower_bound & Value <= upper_bound) %>%
   ungroup() %>%
   dplyr::select(-Q1, -Q3, -IQR, -lower_bound, -upper_bound)
 
@@ -364,10 +379,10 @@ fit_cbb2 <- pvclust(
   parallel      = FALSE
 )
 
-#load(here("Outputs", "photophys_preprocessed_data2.RData"))
+load(here("Outputs", "photophys_preprocessed_data2.RData"))
 
 # get hclust tree from pvclust fit
-my_hclust2 <- fit_cbb2$hclust
+my_hclust2 <- fit_cbb2$hclust2
 original_labels <- my_hclust2$labels # SampleIDs (e.g., "11_AABR_1")
 
 # extract cluster across K = 2 through K = 15
