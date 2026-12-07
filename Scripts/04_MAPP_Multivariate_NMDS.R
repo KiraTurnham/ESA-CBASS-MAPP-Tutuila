@@ -370,6 +370,140 @@ kplot <- ggplot() +
     x = "nMDS Dimension 1", 
     y = "nMDS Dimension 2"
   );kplot
+
+#  plot by K-3 ellipses
+# =========================================================================
+#prep labels
+nmds_scores2 <- nmds_scores2 %>%
+  mutate(
+    Cluster_Label = roman_map[as.character(K_3)],
+    Cluster_Label = factor(Cluster_Label, levels = target_levels),
+    Site          = factor(as.character(Site), levels = c("1", "3", "4", "5", "7", "9", "10", "11"))
+  )
+#calc centroids
+k3_centroids <- nmds_scores2 %>%
+  filter(!is.na(Cluster_Label)) %>%
+  group_by(Cluster_Label) %>%
+  summarize(
+    NMDS1 = mean(NMDS1, na.rm = TRUE),
+    NMDS2 = mean(NMDS2, na.rm = TRUE),
+    .groups = "drop"
+  )
+# Reusable function to plot NMDS ordination for any K (e.g., k_val = 2, 3, 4, 5...)
+plot_nmds_k <- function(k_val, show_labels = FALSE) {
+  k_col <- paste0("K_", k_val)
+  stopifnot(k_col %in% names(nmds_scores2))
+  
+  # 1. Dynamically build Roman numeral levels ("Phenotype I", "Phenotype II", ...)
+  # Matches whatever prefix roman_map uses (e.g., "Phenotype I" or "Cluster I")
+  prefix <- sub(" I$", "", roman_map["Cluster_1"])
+  levels_k <- paste(prefix, as.roman(seq_len(k_val)))
+  
+  # 2. Map cluster labels dynamically
+  df_k <- nmds_scores2 %>%
+    mutate(
+      Cluster_Label = factor(
+        paste(prefix, as.roman(as.integer(gsub("Cluster_", "", as.character(.data[[k_col]]))))),
+        levels = levels_k
+      ),
+      Site = factor(as.character(Site), levels = c("1", "3", "4", "5", "7", "9", "10", "11"))
+    )
+  
+  # 3. Calculate centroids for this K
+  centroids_k <- df_k %>%
+    filter(!is.na(Cluster_Label)) %>%
+    group_by(Cluster_Label) %>%
+    summarize(
+      NMDS1 = mean(NMDS1, na.rm = TRUE),
+      NMDS2 = mean(NMDS2, na.rm = TRUE),
+      .groups = "drop"
+    )
+  
+  # 4. Build color palette (reuses phenotype_colors for 1:3, extends cleanly for K >= 4)
+  base_cols <- unname(phenotype_colors)
+  if (k_val <= length(base_cols)) {
+    pal_k <- setNames(base_cols[seq_len(k_val)], levels_k)
+  } else {
+    extra_cols <- scales::hue_pal()(k_val - length(base_cols))
+    pal_k <- setNames(c(base_cols, extra_cols), levels_k)
+  }
+  
+  # 5. Build ggplot
+  p <- ggplot() +
+    geom_point(
+      data = df_k,
+      aes(x = NMDS1, y = NMDS2, color = Cluster_Label, fill = Cluster_Label, shape = Species),
+      size = 3,
+      alpha = 0.5
+    ) +
+    stat_ellipse(
+      data = df_k %>% filter(!is.na(Cluster_Label)),
+      aes(x = NMDS1, y = NMDS2, color = Cluster_Label, fill = Cluster_Label),
+      geom = "polygon",
+      alpha = 0.1,
+      level = 0.7
+    ) +
+    geom_point(
+      data = centroids_k,
+      aes(x = NMDS1, y = NMDS2, color = Cluster_Label),
+      shape = 4,
+      size = 5,
+      stroke = 4,
+      show.legend = FALSE
+    ) +
+    scale_color_manual(values = pal_k, limits = levels_k, name = paste0("Phenotype (K = ", k_val, ")")) +
+    scale_fill_manual(values = pal_k, limits = levels_k, name = paste0("Phenotype (K = ", k_val, ")")) +
+    scale_shape_manual(
+      name   = "Species",
+      values = species_shapes,
+      limits = species_order,
+      labels = species_labels
+    ) +
+    new_scale_color() +
+    geom_segment(
+      data = top_vectors_clean2,
+      aes(x = 0, y = 0, xend = NMDS1_scaled, yend = NMDS2_scaled, color = Metric_Category),
+      arrow = arrow(length = unit(0.20, "cm")),
+      linewidth = 1
+    ) +
+    scale_color_manual(values = metric_colors, name = "Trait Family", drop = FALSE) +
+    coord_cartesian(clip = "off") +
+    theme_classic() +
+    theme(
+      legend.position = "right",
+      legend.title    = element_text(face = "bold", size = 11),
+      legend.text     = element_text(size = 11)
+    ) +
+    labs(
+      title = paste0("K = ", k_val),
+      x     = "nMDS Dimension 1",
+      y     = "nMDS Dimension 2"
+    )
+  
+  if (show_labels) {
+    p <- p + ggrepel::geom_text_repel(
+      data = top_vectors_clean2,
+      aes(x = NMDS1_scaled * 1.05, y = NMDS2_scaled * 1.05, label = Clean_Label),
+      size = 3.5,
+      fontface = "bold",
+      box.padding = 0.5,
+      point.padding = 0.3,
+      segment.color = "grey50",
+      segment.size = 0.3,
+      max.overlaps = Inf
+    )
+  }
+  
+  return(p)
+}
+
+# Plot individual Ks or compare side-by-side with patchwork:
+kplot2 <- plot_nmds_k(2)
+kplot3 <- plot_nmds_k(3)
+kplot4 <- plot_nmds_k(4)
+kplot5 <- plot_nmds_k(5)
+
+(kplot2 + kplot3) / (kplot4 + kplot5)
 ##########
 # combined_plot <- (spp + kplot) +
 #   plot_layout(ncol = 2, guides = "collect") +
