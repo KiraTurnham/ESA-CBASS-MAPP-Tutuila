@@ -127,6 +127,13 @@ phenotype_colors <- c(
   "Phenotype III" = "cyan"
 )
 
+phenotype_colors4 <- c(
+  "Phenotype I"   = "violet",
+  "Phenotype II"  = "orange",
+  "Phenotype III" = "cyan",
+  "Phenotype IIII" = "purple"
+)
+
 # Metric & Annotation Palettes
 metric_colors <- c(
   "Quant (Quantum Yield)"             = "green",
