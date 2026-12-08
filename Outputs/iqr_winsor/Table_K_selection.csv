@@ -1,0 +1,15 @@
+"Model_Name","K","Model_Type","AIC","BIC","Marginal_R2","Conditional_R2"
+"k4ms","4","Species + K (Additive)",86.1,113.6,0.182,0.541
+"k3ms","3","Species + K (Additive)",90.3,114.8,0.171,0.54
+"k5ms","5","Species + K (Additive)",87.5,118.1,0.18,0.532
+"k6ms","6","Species + K (Additive)",87.5,121.2,0.189,0.542
+"k8ms","8","Species + K (Additive)",81.4,121.2,0.21,0.487
+"k2ms","2","Species + K (Additive)",102.3,123.7,0.074,0.355
+"k7ms","7","Species + K (Additive)",88.7,125.4,0.19,0.543
+"k9ms","9","Species + K (Additive)",83.2,126.1,0.212,0.489
+"k10ms","10","Species + K (Additive)",84.5,130.4,0.213,0.492
+"k11ms","11","Species + K (Additive)",86.3,135.3,0.213,0.492
+"k12ms","12","Species + K (Additive)",87.5,139.6,0.218,0.483
+"k13ms","13","Species + K (Additive)",89.2,144.3,0.219,0.486
+"k14ms","14","Species + K (Additive)",88.8,147,0.225,0.495
+"k15ms","15","Species + K (Additive)",86.1,147.3,0.235,0.514
