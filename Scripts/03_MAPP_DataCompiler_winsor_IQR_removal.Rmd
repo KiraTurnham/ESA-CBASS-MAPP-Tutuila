@@ -379,7 +379,7 @@ fit_cbb2 <- pvclust(
   parallel      = FALSE
 )
 
-#load(here("Outputs", "photophys_preprocessed_data2.RData"))
+#load(here("Outputs/iqr_winsor", "photophys_preprocessed_data2.RData"))
 
 # get hclust tree from pvclust fit
 my_hclust2 <- fit_cbb2$hclust
@@ -405,16 +405,14 @@ stopifnot(identical(rownames(permanova_matrix_filtered2), meta_filteredK2$Sample
 cat("\n--- K_3 CLUSTER DISTRIBUTION ACROSS SPECIES ---\n")
 print(table(meta_filteredK2$K_3, meta_filteredK2$Species))
 
-print(table(meta_filteredK2$K_3, meta_filteredK2w$Species, meta_filteredK2$Site))
+print(table(meta_filteredK2$K_3, meta_filteredK2$Species, meta_filteredK2$Site))
 
 cat("\n--- K_4 CLUSTER DISTRIBUTION ACROSS SPECIES ---\n")
 print(table(meta_filteredK2$K_4, meta_filteredK2$Species))
 
 print(table(meta_filteredK2$K_4, meta_filteredK2$Species, meta_filteredK2$Site))
 
-```
-#best k search
-```{r}
+
 library(cluster)
 library(vegan)
 library(pvclust)
@@ -452,9 +450,16 @@ gap_stat <- clusGap(permanova_matrix_filtered2, FUN = hclust_canberra_fun, K.max
 print(gap_stat, method = "Tibs2001SEmax")
 plot(gap_stat, main = "Gap Statistic (Ward.D2 + Canberra)")
 
-# 4. Inspect pvclust AU bootstrap support on top splits of fit_cbb2
-plot(fit_cbb2, hang = -1, labels = FALSE, main = "pvclust AU Support")
+pdf(here("Plots", "pvclust_AU_Support.pdf"), width = 12, height = 6)
+plot(fit_cbb2, hang = -1, labels = FALSE, main = "pvclust AU Support (Winsorized)")
 pvrect(fit_cbb2, alpha = 0.90, pv = "au", border = "red")
+dev.off()
+
+# 4. Inspect pvclust AU bootstrap support on top splits of fit_cbb2
+{
+  plot(fit_cbb2, hang = -1, labels = FALSE, main = "pvclust AU Support (Winsorized)")
+  pvrect(fit_cbb2, alpha = 0.90, pv = "au", border = "red")
+}
 
 # 5. Bootstrap Jaccard stability for candidate Ks (e.g., K = 3 vs K = 4)
 for (k_test in c(3, 4)) {
