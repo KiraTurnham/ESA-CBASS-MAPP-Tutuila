@@ -12,7 +12,7 @@ library(multcomp)
 library(here)
 library(sjPlot)
 source(here("Scripts/00_visualization_prep.R"))
-load(here("Outputs", "photophys_preprocessed_data2.RData"))
+load(here("Outputs/iqr_winsor/", "photophys_preprocessed_data2.RData"))
 meta_filteredK <- prepare_site_metadata(meta_filteredK2)
 
 df_modeling <- meta_filteredK %>%
@@ -63,7 +63,7 @@ table_1_kms <- imap_dfr(k_ms_models, function(model_obj, model_name) {
 
 cat("\n--- STEP 2: TABLE 1 - ADDITIVE MODEL SELECTION (BEST K) ---\n")
 print(head(table_1_kms))
-write.csv(table_1_kms, here::here("Outputs", "Table_K_selection.csv"), row.names = FALSE)
+write.csv(table_1_kms, here::here("Outputs/iqr_winsor/", "Table_K_selection.csv"), row.names = FALSE)
 
 evaluate_k_models <- function(metric_name, data = meta_filteredK) {
   
@@ -124,13 +124,13 @@ res_color <- evaluate_k_models("color_slope") # Adjust column name if needed
 
 write.csv(
   res_ed50, 
-  file = here("Outputs", "Supplemental_Table_K_Selection_ED50.csv"), 
+  file = here("Outputs/iqr_winsor/", "Supplemental_Table_K_Selection_ED50.csv"), 
   row.names = FALSE
 )
 
 write.csv(
   res_color, 
-  file = here("Outputs", "Supplemental_Table_K_Selection_color.csv"), 
+  file = here("Outputsiqr_winsor/", "Supplemental_Table_K_Selection_color.csv"), 
   row.names = FALSE
 )
 
@@ -230,7 +230,7 @@ master_trait_table <- bind_rows(
 
 # Export or inspect table
 print(master_trait_table)
-write.csv(master_trait_table, here::here("Outputs", "Table_S1_full_response_model_table.csv"), row.names = FALSE)
+write.csv(master_trait_table, here::here("Outputs/iqr_winsor/", "Table_S1_full_response_model_table.csv"), row.names = FALSE)
 ##################
 #here want to see anova 
 library(dplyr)
