@@ -11,7 +11,7 @@ library(multcomp)
 library(here)
 library(sjPlot)
 source(here("Scripts/00_visualization_prep.R"))
-load(here("Outputs", "photophys_preprocessed_data2.RData"))
+load(here("Outputs/iqr_winsor/", "photophys_preprocessed_data2.RData"))
 meta_filteredK <- prepare_site_metadata(meta_filteredK2)
 
 df_modeling <- meta_filteredK %>%
@@ -255,12 +255,12 @@ plot_k3msr <- ggplot() +
   # scale_color_manual(values = cluster_colors, limits = roman_map) +
   #scale_fill_manual(values = cluster_colors, limits = roman_map) +
   # Discrete Fill Scale using target_levels for limits
-  scale_color_manual(name = "Phenotype", values = cluster_colors, limits = target_levels) +
-  scale_fill_manual(name = "Phenotype", values = cluster_colors, limits = target_levels) +
+  scale_color_manual(name = "Phenotype", values = phenotype_colors, limits = target_levels) +
+  scale_fill_manual(name = "Phenotype", values = phenotype_colors, limits = target_levels) +
   #scale_shape_manual(values = custom_shapes)+
   coord_cartesian(ylim = c(y_min_val, y_max_val)) +
   labs(
-    x = "Photophysiological Phenotype (K = 3)",
+    x = "Light-Response Phenotype",
     y = expression("ED50" ~ "(°C)"),
     color = "Phenotype",
     #shape = "Site"
@@ -277,7 +277,7 @@ plot_k3msr <- ggplot() +
     axis.text.x     = element_text(face = "bold", size = 11, color = "black"),
     axis.line       = element_line(linewidth = 0.6, color = "black"),
     axis.ticks      = element_line(linewidth = 0.6, color = "black"),
-    legend.position = "right",
+    legend.position = "none",
     legend.title    = element_text(face = "bold", size = 11),
     legend.text     = element_text(size = 11),
     plot.margin = margin(t = 10, r = 10, b = 5, l = 10, unit = "pt")
