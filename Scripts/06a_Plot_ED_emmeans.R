@@ -285,67 +285,6 @@ plot_k3msr <- ggplot() +
 
 saveRDS(plot_k3msr, "Outputs/plot_ed50K_3.rds")
 
-# plot_k3msr <- ggplot() +
-#   # Layer B: Model Estimated Marginal Means & 95% CIs
-#   geom_errorbar(
-#     data = cld_clusters,
-#     aes(x = Cluster_Label, ymin = lower.CL, ymax = upper.CL),
-#     width = 0.15, 
-#     linewidth = 0.8, 
-#     color = "black"
-#   ) +
-#   geom_point(
-#     data = cld_clusters,
-#     aes(x = Cluster_Label, y = emmean, fill = Cluster_Label, shape = species_shapes),
-#     size = 5,
-#     #shape = 21,       # Required so points accept 'fill' colors with a black outline
-#     color = "black"
-#   ) +
-#   # Layer C: Significance Letters (CLD)
-#   geom_text(
-#     data = cld_clusters,
-#     aes(x = Cluster_Label, y = upper.CL + 0.7, label = .group),
-#     fontface = "bold", 
-#     hjust = 0.5,
-#     size = 6,
-#     color = "black",
-#     inherit.aes = FALSE
-#   ) +
-#   # Enforce Cluster Order on X-Axis
-#   scale_x_discrete(limits = target_levels) +
-#   
-#   # Discrete Fill Scale using target_levels for limits
-#   scale_fill_manual(
-#     name = "Phenotype",
-#     values = cluster_colors, 
-#     limits = target_levels
-#   ) +
-#   scale_x_discrete(
-#     limits = target_levels,
-#     labels = c("Phenotype I" = "I", "Phenotype II" = "II", "Phenotype III" = "III")
-#   ) +
-#   
-#   coord_cartesian(ylim = c(y_min_val, y_max_val)) +
-#   labs(
-#     x = "Photophysiological Phenotype (K = 3)",
-#     y = expression("ED50" ~ "(°C)")
-#   ) +
-#   theme_classic(base_size = 12, base_family = "sans") +
-#   theme(
-#     axis.title      = element_text(face = "bold", size = 13, color = "black"),
-#     axis.text       = element_text(size = 11, color = "black"),
-#     axis.text.x     = element_text( size = 11, color = "black"), # Non-italic for clusters
-#     #axis.title.y     = element_text(face = "bold", size = 11, color = "black"),
-#     axis.line       = element_line(linewidth = 0.6, color = "black"),
-#     axis.ticks      = element_line(linewidth = 0.6, color = "black"),
-#     legend.position = "right",
-#     legend.title    = element_text(face = "bold", size = 11),
-#     legend.text     = element_text(size = 11),
-#     plot.margin     = margin(t = 10, r = 10, b = 5, l = 10, unit = "pt")
-#   )
-# 
-# print(plot_k3msr)
-# saveRDS(plot_k3msr, "Outputs/plot_ed50K_3.rds")
 
 # ==============================================================================
 # FACETED DOSE-RESPONSE TRAIT PLOTTING SCRIPT

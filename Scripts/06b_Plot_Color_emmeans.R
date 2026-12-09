@@ -11,7 +11,7 @@ library(multcomp)
 library(here)
 library(sjPlot)
 source(here("Scripts/00_visualization_prep.R"))
-load(here("Outputs", "photophys_preprocessed_data2.RData"))
+load(here("Outputs/iqr_winsor/", "photophys_preprocessed_data2.RData"))
 meta_filteredK <- prepare_site_metadata(meta_filteredK2)
 
 df_modeling <- meta_filteredK %>%
