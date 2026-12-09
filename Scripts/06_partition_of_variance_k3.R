@@ -238,15 +238,147 @@ sig_posthocs <- map_dfr(all_metrics, function(resp) {
 })
 
 print(sig_posthocs, n = Inf)
+
+#tables 
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(MuMIn)
+library(emmeans)
+library(here)
+
 # =========================================================================
-# bonus MULTIVARIATE VARIANCE PARTITIONING ON PHOTOPHYS MATRIX (Species vs Site)
+# 1. SET K & LOAD PREPROCESSED DATA
 # =========================================================================
-vp_multi <- varpart(
-  permanova_matrix_filtered2,
-  ~ Species,
-  ~ factor(Site),
-  data = meta_filteredK2
+k_selected <- 3  # <-- Change to 3 or 4 as needed
+load(here("Outputs", "photophys_preprocessed_data2.RData"))
+source(here("Scripts/00_visualization_prep.R"))
+
+k_col <- paste0("K_", k_selected)
+stopifnot(k_col %in% names(meta_filteredK2))
+
+# Full species names & Roman numeral phenotype labels
+spp_full_names <- c(
+  "AABR" = "Acropora abrotanoides",
+  "AGLO" = "Acropora globiceps",
+  "AHYA" = "Acropora hyacinthus",
+  "ICRA" = "Isopora crateriformis"
 )
-cat("\n--- MULTIVARIATE PHOTOPHYS VARIANCE PARTITIONING (Species vs. Site) ---\n")
-print(vp_multi)
-plot(vp_multi, Xnames = c("Host Species", "Reef Site"), bg = c("#046E8F", "#E69F00"))
+
+# Map Cluster_1..K to Phenotype I..K (adjust if your manuscript swaps I and II)
+phen_levels <- paste("Phenotype", as.roman(seq_len(k_selected)))
+
+model_df <- meta_filteredK2 %>%
+  mutate(
+    Species = factor(as.character(Species), levels = c("AABR", "AGLO", "AHYA", "ICRA")),
+    Site    = factor(as.character(Site)),
+    Phenotype = factor(
+      paste("Phenotype", as.roman(as.integer(gsub("Cluster_", "", as.character(.data[[k_col]]))))),
+      levels = phen_levels
+    )
+  )
+
+metrics_order <- c("ED5", "ED50", "ED95", "DW", "color_slope")
+metric_labels <- c(
+  "ED5"         = "ED5 (°C)",
+  "ED50"        = "ED50 (°C)",
+  "ED95"        = "ED95 (°C)",
+  "DW"          = "DW (°C)",
+  "color_slope" = "Color slope"
+)
+
+# =========================================================================
+# 2. FIT ADDITIVE MIXED MODELS FOR ALL METRICS
+# =========================================================================
+fitted_models <- map(set_names(metrics_order), function(resp) {
+  sub <- model_df %>%
+    filter(!is.na(.data[[resp]]), !is.na(Species), !is.na(Phenotype), !is.na(Site))
+  
+  lmer(as.formula(paste(resp, "~ Species + Phenotype + (1 | Site)")),
+       data = sub, REML = TRUE)
+])
+
+# =========================================================================
+# 3. BUILD TABLE 1: MODEL R2 & SATTERTHWAITE TYPE II F-TESTS
+# =========================================================================
+table1_models <- imap_dfr(fitted_models, function(mod, resp) {
+  r2 <- r.squaredGLMM(mod)
+  an <- as.data.frame(anova(mod, type = 2))
+  
+  fmt_f <- function(term) {
+    if (!term %in% rownames(an)) return("—")
+    sprintf("%.2f (%d, %.1f)", an[term, "F value"], round(an[term, "NumDF"]), an[term, "DenDF"])
+  }
+  fmt_p <- function(term) {
+    if (!term %in% rownames(an)) return("—")
+    p <- an[term, "Pr(>F)"]
+    ifelse(p < 0.001, "< 0.001", sprintf("%.3f", p))
+  }
+  
+  tibble(
+    Metric             = dplyr::recode(resp, !!!metric_labels),
+    Model              = "Combined",
+    Rm2                = sprintf("%.3f", r2[1, "R2m"]),
+    Rc2                = sprintf("%.3f", r2[1, "R2c"]),
+    `Species F (df)`   = fmt_f("Species"),
+    `Species p`        = fmt_p("Species"),
+    `Phenotype F (df)` = fmt_f("Phenotype"),
+    `Phenotype p`      = fmt_p("Phenotype")
+  )
+})
+
+cat("\n==================== TABLE 1: MODEL SUMMARY ====================\n")
+print(as.data.frame(table1_models), row.names = FALSE)
+
+# =========================================================================
+# 4. BUILD TABLE 2: ESTIMATED MARGINAL MEANS (EMM ± SE)
+# =========================================================================
+
+extract_emm_col <- function(mod, resp, spec_formula) {
+  emm_df <- as.data.frame(emmeans(mod, spec_formula))
+  digits <- ifelse(resp == "color_slope", 3, 2)
+  fmt_str <- paste0("%.", digits, "f ± %.", digits, "f")
+  
+  out <- emm_df %>%
+    transmute(
+      Level = as.character(.data[[1]]),
+      Value = sprintf(fmt_str, emmean, SE)
+    )
+  names(out)[2] <- metric_labels[resp]
+  out
+}
+
+spp_block <- map(metrics_order, ~ extract_emm_col(fitted_models[[.x]], .x, ~ Species)) %>%
+  reduce(left_join, by = "Level") %>%
+  mutate(Factor = dplyr::recode(Level, !!!spp_full_names), .before = 1) %>%
+  dplyr::select(-Level)
+
+phen_block <- map(metrics_order, ~ extract_emm_col(fitted_models[[.x]], .x, ~ Phenotype)) %>%
+  reduce(left_join, by = "Level") %>%
+  dplyr::rename(Factor = Level)
+
+header_row <- function(label) {
+  tibble(
+    Factor        = label,
+    `ED5 (°C)`    = "",
+    `ED50 (°C)`   = "",
+    `ED95 (°C)`   = "",
+    `DW (°C)`     = "",
+    `Color slope` = ""
+  )
+}
+
+table2_emmeans <- bind_rows(
+  header_row("A. Species"),
+  spp_block,
+  header_row("B. Phenotype"),
+  phen_block
+)
+
+cat("\n==================== TABLE 2: EMM ± SE ====================\n")
+print(as.data.frame(table2_emmeans), row.names = FALSE)
+
+
+# Optional: export both tables as clean CSVs for manuscript formatting
+# write.csv(table1_models,  here("Outputs", paste0("Table1_Models_K", k_selected, ".csv")), row.names = FALSE)
+# write.csv(table2_emmeans, here("Outputs", paste0("Table2_EMMeans_K", k_selected, ".csv")), row.names = FALSE)
