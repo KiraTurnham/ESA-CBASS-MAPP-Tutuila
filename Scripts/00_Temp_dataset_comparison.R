@@ -54,7 +54,7 @@ process_cbass_dataset <- function(dat, temps, dataset_name){
   }
   
   cbass_subset <- cbass_subset %>%
-    select(-PAM1, -PAM2, -comments)
+    dplyr::select(-PAM1, -PAM2, -comments)
   
   cbass_subset %>%
     group_by(Site) %>%
@@ -86,7 +86,7 @@ process_cbass_dataset <- function(dat, temps, dataset_name){
   
   # keep relevant columns
   eds_df <- eds %>%
-    select(ED5,ED50,ED95,Site,Species,Genotype) %>%
+    dplyr::select(ED5,ED50,ED95,Site,Species,Genotype) %>%
     mutate(Dataset = dataset_name)
   
   return(eds_df)
@@ -102,15 +102,15 @@ eds_all <- bind_rows(lapply(names(temp_sets), function(name){
 )
 
 #save combined dataset
-write.csv(eds_all, here ("Data", "EDsdf_all_ramps.csv"), row.names = FALSE)
+#write.csv(eds_all, here ("Data", "EDsdf_all_ramps.csv"), row.names = FALSE)
 
-# Refresh the ED50 input used by the MAPP data compiler from the all-ramp fit.
+# rename and samve
 ed_all <- eds_all %>%
   filter(Dataset == "All") %>%
   mutate(
     SampleID_clean = toupper(paste(Site, Species, Genotype, sep = "_"))
   ) %>%
-  select(ED5, ED50, ED95, SampleID_clean, Site, Species)
+  dplyr::select(ED5, ED50, ED95, SampleID_clean, Site, Species)
 
 write.csv(ed_all, here("Data", "EDsdf-all.csv"), row.names = FALSE, quote = FALSE)
 
