@@ -43,9 +43,73 @@ ED_long <- EDdf %>%
     names_to = "ED_level",
     values_to = "ED_value"
   ) %>%
-  mutate(Species = factor(Species, levels = c(species_order)))
+  mutate(
+    Species  = factor(Species, levels = c(species_order)),
+    ED_level = factor(ED_level, levels = c("ED5", "ED50", "ED95", "DW"))
+  )
 
+#summaires:
+local_mmm <- 29.0 
 
+ED_long <- EDdf %>%
+  pivot_longer(
+    cols = c(ED5, ED50, ED95, DW),
+    names_to = "ED_level",
+    values_to = "ED_value"
+  ) %>%
+  mutate(
+    Species  = factor(Species, levels = c(species_order)),
+    ED_level = factor(ED_level, levels = c("ED5", "ED50", "ED95", "DW"))
+  )
+
+# all colonies
+overall_ed_summary <- ED_long %>%
+  group_by(ED_level) %>%
+  summarise(
+    n          = sum(!is.na(ED_value)),
+    mean_abs   = mean(ED_value, na.rm = TRUE),
+    sd_abs     = sd(ED_value, na.rm = TRUE),
+    se_abs     = sd_abs / sqrt(n),
+    min_colony = min(ED_value, na.rm = TRUE),
+    max_colony = max(ED_value, na.rm = TRUE),
+    mean_rel   = if (first(ED_level) == "ED50") mean_abs - local_mmm else NA_real_,
+    min_rel    = if (first(ED_level) == "ED50") min_colony - local_mmm else NA_real_,
+    max_rel    = if (first(ED_level) == "ED50") max_colony - local_mmm else NA_real_,
+    .groups    = "drop"
+  )
+
+print(overall_ed_summary, width = Inf)
+
+# spp level
+species_ed_summary <- ED_long %>%
+  group_by(Species, ED_level) %>%
+  summarise(
+    n          = sum(!is.na(ED_value)),
+    mean_abs   = mean(ED_value, na.rm = TRUE),
+    sd_abs     = sd(ED_value, na.rm = TRUE),
+    se_abs     = sd_abs / sqrt(n),
+    min_colony = min(ED_value, na.rm = TRUE),
+    max_colony = max(ED_value, na.rm = TRUE),
+    range_col  = max_colony - min_colony,
+    mean_rel   = if (first(ED_level) == "ED50") mean_abs - local_mmm else NA_real_,
+    min_rel    = if (first(ED_level) == "ED50") min_colony - local_mmm else NA_real_,
+    max_rel    = if (first(ED_level) == "ED50") max_colony - local_mmm else NA_real_,
+    .groups    = "drop"
+  )
+
+print(species_ed_summary, n = Inf, width = Inf)
+
+# spp ranges
+species_ed50_ranges <- species_ed_summary %>%
+  filter(ED_level == "ED50") %>%
+  summarise(
+    min_spp_mean_abs = min(mean_abs),
+    max_spp_mean_abs = max(mean_abs),
+    min_spp_mean_rel = min(mean_rel),
+    max_spp_mean_rel = max(mean_rel)
+  )
+
+print(species_ed50_ranges)
 #stats: does ED-value differ among species; mixed model for each ED level-------------
 
 #subset by ED
