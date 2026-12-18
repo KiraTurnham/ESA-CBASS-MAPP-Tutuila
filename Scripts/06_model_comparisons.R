@@ -122,17 +122,17 @@ evaluate_k_models <- function(metric_name, data = meta_filteredK) {
 res_ed50  <- evaluate_k_models("ED50")
 res_color <- evaluate_k_models("color_slope") # Adjust column name if needed
 
-write.csv(
-  res_ed50, 
-  file = here("Outputs/iqr_winsor/", "Supplemental_Table_K_Selection_ED50.csv"), 
-  row.names = FALSE
-)
-
-write.csv(
-  res_color, 
-  file = here("Outputsiqr_winsor/", "Supplemental_Table_K_Selection_color.csv"), 
-  row.names = FALSE
-)
+# write.csv(
+#   res_ed50, 
+#   file = here("Outputs/iqr_winsor/", "Supplemental_Table_K_Selection_ED50.csv"), 
+#   row.names = FALSE
+# )
+# 
+# write.csv(
+#   res_color, 
+#   file = here("Outputsiqr_winsor/", "Supplemental_Table_K_Selection_color.csv"), 
+#   row.names = FALSE
+# )
 
 #Table 1: Species, K_3, or Species+K_3 model evaluations
 # Function to run Table 1 Model Selection across any dose-response metric
@@ -230,7 +230,7 @@ master_trait_table <- bind_rows(
 
 # Export or inspect table
 print(master_trait_table)
-write.csv(master_trait_table, here::here("Outputs/iqr_winsor/", "Table_S1_full_response_model_table.csv"), row.names = FALSE)
+#write.csv(master_trait_table, here::here("Outputs/iqr_winsor/", "Table_S1_full_response_model_table.csv"), row.names = FALSE)
 ##################
 #here want to see anova 
 library(dplyr)
@@ -318,7 +318,7 @@ run_dose_response_selection <- function(data, metric_col_name) {
 }
 
 # Run selection across traits
-metrics_to_test <- c("ED5", "ED50", "ED95", "DW", "color_slope")
+metrics_to_test <- c("ED50", "color_slope")
 
 master_anova_selection <- map_dfr(metrics_to_test, ~run_dose_response_selection(data = df_modeling, metric_col_name = .x))
 
@@ -990,3 +990,59 @@ ggsave(
 )
 
 saveRDS(plot_faceted_dr, here("Outputs", "plot_faceted_dr.rds"))
+
+##comparison
+
+
+# 1. Overall colony-level regression (ED50 vs. Color Slope)
+mod_all <- lm(color_slope ~ ED50, data = df_modeling)
+summary(mod_all)
+
+# 2. Within-species regressions (checks if decoupling holds inside Acropora vs. ICRA)
+df_modeling %>%
+  group_by(Species) %>%
+  summarise(
+    n   = sum(!is.na(ED50) & !is.na(color_slope)),
+    r2  = summary(lm(color_slope ~ ED50))$r.squared,
+    p   = summary(lm(color_slope ~ ED50))$coefficients[2, 4]
+  )
+
+# 1. Pooled regression: Color Slope vs. Decline Width (DW)
+mod_dw_all <- lm(color_slope ~ DW, data = df_modeling)
+summary(mod_dw_all)
+
+# 2. Within-species regressions: Color Slope vs. DW
+df_modeling %>%
+  group_by(Species) %>%
+  summarise(
+    n  = sum(!is.na(DW) & !is.na(color_slope)),
+    r2 = summary(lm(color_slope ~ DW))$r.squared,
+    p  = summary(lm(color_slope ~ DW))$coefficients[2, 4]
+  )
+
+#all
+ed_vars <- c("ED5", "ED50", "ED95", "DW")
+
+# 1. Pooled regressions across all colonies
+purrr::map_dfr(ed_vars, function(v) {
+  fit <- lm(reformulate(v, response = "color_slope"), data = df_modeling)
+  tibble(
+    Metric = v,
+    r2     = summary(fit)$r.squared,
+    p      = summary(fit)$coefficients[2, 4]
+  )
+})
+
+# 2. Within-species regressions across all 4 metrics
+tidyr::crossing(Species = unique(df_modeling$Species), Metric = ed_vars) %>%
+  purrr::pmap_dfr(function(Species, Metric) {
+    sub <- df_modeling %>% filter(Species == !!Species)
+    fit <- lm(reformulate(Metric, response = "color_slope"), data = sub)
+    tibble(
+      Species = Species,
+      Metric  = Metric,
+      n       = nrow(sub),
+      r2      = summary(fit)$r.squared,
+      p       = summary(fit)$coefficients[2, 4]
+    )
+  })
