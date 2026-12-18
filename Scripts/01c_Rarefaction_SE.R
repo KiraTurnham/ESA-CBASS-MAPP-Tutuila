@@ -5,8 +5,8 @@ library(tidyr)
 library(ggplot2)
 library(readxl)
 library(rstudioapi)
-library(RColorBrewer)
-library(CBASSED50) #Voolstra R package
+library(RColorBrewer) 
+library(CBASSED50)
 library(stringr)
 library(lmerTest)
 
