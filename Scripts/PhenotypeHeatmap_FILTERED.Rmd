@@ -15,7 +15,7 @@ library(stringr)
 library(tibble)
 
 source(here("Scripts", "00_visualization_prep.R"))
-load(here("Outputs", "photophys_preprocessed_data2.RData"))
+load(here("Outputs/iqr_winsor", "photophys_preprocessed_data2.RData"))
 
 plot_dir <- here("Plots")
 if (!dir.exists(plot_dir) && !dir.create(plot_dir, recursive = TRUE)) {
@@ -40,6 +40,7 @@ confirmed_trenchii_ids <- sanger_raw %>%
   purrr::keep(~ str_detect(.x, "^\\d+_[A-Z]+_\\d+$")) %>%
   unique()
 ```
+
 
 ```{r heatmap}
 my_hclust <- fit_cbb2$hclust
@@ -72,14 +73,36 @@ if (!"Family" %in% names(metric_families)) {
   stop("metric_families must contain a Family column.")
 }
 
-annotation_row <- metric_families %>%
-  transmute(
-    Metric = .data[[metric_id_column]],
-    Family = as.character(Family)
+metric_lookup <- read_csv(
+  here("Data", "MAPP_Metric_Lookup_Table_Compact.csv"),
+  show_col_types = FALSE
+)
+
+# Determine the family column name in the lookup table
+lookup_family_col <- intersect(c("Family", "Metric_Family", "Category"), names(metric_lookup))[1]
+
+annotation_row <- tibble(Metric = rownames(heatmap_matrix_scaled)) %>%
+  mutate(
+    Family = dplyr::case_when(
+      grepl("Quant",           Metric, ignore.case = TRUE) ~ "Quant (Quantum Yield)",
+      grepl("Sigma",           Metric, ignore.case = TRUE) ~ "Sigma (Antenna Size)",
+      grepl("^nCon",           Metric, ignore.case = TRUE) ~ "Connect (Normalized Curves)",
+      grepl("Connect",         Metric, ignore.case = TRUE) ~ "Connect (Connectivity)",
+      grepl("Tau1",            Metric, ignore.case = TRUE) ~ "Tau1 (Transport Kinetics 1)",
+      grepl("Tau2",            Metric, ignore.case = TRUE) ~ "Tau2 (Transport Kinetics 2)",
+      grepl("NPQ",             Metric, ignore.case = TRUE) ~ "NPQ (Non-Photochemical Quenching)",
+      grepl("qP",              Metric, ignore.case = TRUE) ~ "qP (Photochemical Quenching)",
+      grepl("ABQ",             Metric, ignore.case = TRUE) ~ "ABQ (Antenna Bed Quenching)",
+      grepl("qm",              Metric, ignore.case = TRUE) ~ "qm (Max Quenching)",
+      grepl("OJIP.*Deriv|dF",  Metric, ignore.case = TRUE) ~ "OJIP Kinetics (Derivatives)",
+      grepl("OJIP|Area",       Metric, ignore.case = TRUE) ~ "OJIP Ratios & Area",
+      TRUE ~ "Other Metric"
+    ),
+    Family = factor(Family, levels = names(metric_colors))
   ) %>%
-  filter(Metric %in% rownames(heatmap_matrix_scaled)) %>%
-  distinct(Metric, .keep_all = TRUE) %>%
   column_to_rownames("Metric")
+
+annotation_row <- annotation_row[rownames(heatmap_matrix_scaled), , drop = FALSE]
 
 missing_families <- setdiff(rownames(heatmap_matrix_scaled), rownames(annotation_row))
 if (length(missing_families) > 0) {
@@ -126,35 +149,69 @@ sample_metadata <- data.frame(SampleID_clean = original_labels) %>%
     Phenotype = factor(
       phenotype_map[as.character(K_3)],
       levels = c("Phenotype I", "Phenotype II", "Phenotype III")
-    ),
-    `D. trenchii (Sanger)` = ifelse(
-      SampleID_clean %in% confirmed_trenchii_ids,
-      "Confirmed",
-      "Unconfirmed"
+    # ),
+    # `D. trenchii (Sanger)` = ifelse(
+    #   SampleID_clean %in% confirmed_trenchii_ids,
+    #   "Confirmed",
+    #   "Unconfirmed"
     )
   )
 
 if (anyNA(sample_metadata$Species) || anyNA(sample_metadata$Phenotype)) {
   stop("Sample metadata could not be matched to every dendrogram label.")
 }
+sample_metadata <- sample_metadata %>%
+  mutate(Site = factor(Site, levels = names(site_colors)))
 
+if (anyNA(sample_metadata$Species) || anyNA(sample_metadata$Phenotype) || anyNA(sample_metadata$Site)) {
+  stop("Sample metadata (Species, Phenotype, or Site) could not be matched to every dendrogram label.")
+}
+
+# Only select column names from sample_metadata (bare `Site`, NOT `Site = site_colors`)
 annotation_col <- sample_metadata %>%
-  select(
+  dplyr::select(
     SampleID_clean,
     Phenotype,
     `Host Species` = Species,
-    `D. trenchii (Sanger)`
+    Site
+    # `D. trenchii (Sanger)`
   ) %>%
   column_to_rownames("SampleID_clean")
 
+# Map colors here in ann_colors
 ann_colors <- list(
   Family = metric_colors,
   Phenotype = phenotype_colors,
   `Host Species` = species_colors,
+  Site = site_colors,
   `D. trenchii (Sanger)` = sanger_colors
 )
+# 
+# pheatmap(
+#   heatmap_matrix_scaled,
+#   annotation_colors = ann_colors,
+#   annotation_col = annotation_col,
+#   annotation_row = annotation_row,
+#   show_colnames = FALSE,
+#   show_rownames = FALSE,
+#   cluster_rows = FALSE,
+#   cluster_cols = my_hclust,
+#   color = colorRampPalette(c("darkblue", "white", "darkred"))(100),
+#   breaks = seq(-3, 3, length.out = 101),
+#   main = "MAPP Fluorescence Phenotypes & D. trenchii Presence",
+#   filename = here("Plots", "MAPP_Phenotype_Heatmap_Sanger.pdf"),
+#   width = 13,
+#   height = 10
+# )
+```
 
-pheatmap(
+```{r ggtree}
+library(dendextend)
+library(grid)
+library(ggplotify)
+
+# 1. Run pheatmap silently to capture exact column order & layout
+ph <- pheatmap(
   heatmap_matrix_scaled,
   annotation_colors = ann_colors,
   annotation_col = annotation_col,
@@ -166,79 +223,38 @@ pheatmap(
   color = colorRampPalette(c("darkblue", "white", "darkred"))(100),
   breaks = seq(-3, 3, length.out = 101),
   main = "MAPP Fluorescence Phenotypes & D. trenchii Presence",
-  filename = here("Plots", "MAPP_Phenotype_Heatmap_Sanger.pdf"),
-  width = 13,
-  height = 10
+  silent = TRUE
 )
+
+# 2. Extract exact left-to-right leaf order and map phenotype colors
+ordered_samples <- colnames(heatmap_matrix_scaled)[ph$tree_col$order]
+ordered_phenos <- annotation_col[ordered_samples, "Phenotype"]
+
+# Determine exact cluster color order as they appear left-to-right in the tree
+cluster_color_order <- phenotype_colors[as.character(unique(ordered_phenos))]
+
+# 3. Color the dendrogram branches by K = 3 Phenotype
+dend <- as.dendrogram(ph$tree_col) %>%
+  color_branches(k = 3, col = cluster_color_order) %>%
+  set("branches_lwd", 1.8)
+
+# 4. Convert base dendrogram plot to a grob (no title inside the tree box so height matches)
+dend_grob <- as.grob(function() {
+  par(mar = c(0, 0, 0.2, 0), xaxs = "i", yaxs = "i")
+  plot(dend, leaflab = "none", axes = FALSE)
+})
+
+# 5. Swap pheatmap's black col_tree grob directly inside the gtable
+ph_colored <- ph$gtable
+tree_idx <- which(ph_colored$layout$name == "col_tree")
+ph_colored$grobs[[tree_idx]] <- dend_grob
+
+# 6. Export combined figure
+pdf(here("Plots", "MAPP_Phenotype_Heatmap.pdf"), width = 13, height = 10)
+grid.newpage()
+grid.draw(ph_colored)
+dev.off()
 ```
 
-```{r ggtree}
-meta_tree <- sample_metadata %>%
-  mutate(
-    Site_Label = Site,
-    Sanger_Dtrenchii = `D. trenchii (Sanger)`
-  )
 
-p_tree <- ggtree(my_hclust) %<+% meta_tree +
-  geom_tippoint(
-    aes(shape = Species, fill = Species),
-    size = 3,
-    stroke = 0.4
-  ) +
-  scale_fill_manual(values = species_colors, name = "Host Species") +
-  scale_shape_manual(values = species_shapes, name = "Host Species") +
-  theme_tree2() +
-  labs(title = "Photophysiological Phenotypes & D. trenchii Occurrence")
-
-df_site <- meta_tree %>%
-  select(SampleID_clean, Site = Site_Label) %>%
-  column_to_rownames("SampleID_clean")
-
-p1 <- p_tree + new_scale_fill()
-p1 <- gheatmap(
-  p1,
-  df_site,
-  offset = 10,
-  width = 0.04,
-  colnames_angle = 90,
-  colnames_offset_y = 0.5
-) +
-  scale_fill_manual(values = site_colors, name = "Site")
-
-df_sanger <- meta_tree %>%
-  select(SampleID_clean, `D. trenchii (Sanger)` = Sanger_Dtrenchii) %>%
-  column_to_rownames("SampleID_clean")
-
-p2 <- p1 + new_scale_fill()
-p2 <- gheatmap(
-  p2,
-  df_sanger,
-  offset = 25,
-  width = 0.04,
-  colnames_angle = 90,
-  colnames_offset_y = 0.5
-) +
-  scale_fill_manual(values = sanger_colors, name = "D. trenchii (Sanger)")
-
-df_pheno <- meta_tree %>%
-  select(SampleID_clean, Phenotype) %>%
-  column_to_rownames("SampleID_clean")
-
-p_final <- p2 + new_scale_fill()
-p_final <- gheatmap(
-  p_final,
-  df_pheno,
-  offset = 40,
-  width = 0.04,
-  colnames_angle = 90,
-  colnames_offset_y = 0.5
-) +
-  scale_fill_manual(values = phenotype_colors, name = "Phenotype")
-
-ggsave(
-  here("Plots", "Phenotype_Dendrogram_ggtree.pdf"),
-  plot = p_final,
-  width = 13,
-  height = 10
-)
 ```
