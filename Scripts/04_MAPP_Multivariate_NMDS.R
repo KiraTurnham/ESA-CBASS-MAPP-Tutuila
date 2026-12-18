@@ -351,7 +351,28 @@ kplot <- ggplot() +
     labels = species_labels
   ) +
   # Scale layer for envfit vectors
-  new_scale_color() +
+  # new_scale_color() +
+  # geom_segment(
+  #   data = top_vectors_clean2, 
+  #   aes(x = 0, y = 0, xend = NMDS1_scaled, yend = NMDS2_scaled, color = Metric_Category),
+  #   arrow = arrow(length = unit(0.20, "cm")), 
+  #   linewidth = 1
+  # ) +
+  # scale_color_manual(values = metric_colors, name = "Trait Family", drop = FALSE) +
+   coord_cartesian(clip = "off") +
+  theme_classic() +
+  theme(
+    legend.position = "right",
+    legend.title    = element_text(face = "bold", size = 11),
+    legend.text     = element_text(size = 11)
+  ) +
+  labs(
+    x = "nMDS Dimension 1", 
+    y = "nMDS Dimension 2"
+  );kplot
+
+#plot just vectors
+vplot <- ggplot() +
   geom_segment(
     data = top_vectors_clean2, 
     aes(x = 0, y = 0, xend = NMDS1_scaled, yend = NMDS2_scaled, color = Metric_Category),
@@ -369,7 +390,8 @@ kplot <- ggplot() +
   labs(
     x = "nMDS Dimension 1", 
     y = "nMDS Dimension 2"
-  );kplot
+  );vplot
+(spp / kplot / vplot)
 
 #  plot by K-3 ellipses
 # =========================================================================
@@ -505,15 +527,20 @@ kplot5 <- plot_nmds_k(5)
 
 (kplot2 + kplot3) / (kplot4 + kplot5)
 ##########
-# combined_plot <- (spp + kplot) +
-#   plot_layout(ncol = 2, guides = "collect") +
-#   plot_annotation(
-#     title = paste0("Filtered ( nMDS Stress = ", round(nmds_filtered$stress, 3), ")"),
-#     tag_levels = 'A'
-#   ) &
-#   theme(legend.position = "right")
-# 
-# print(combined_plot)
+combined_plot <- ((spp / kplot / vplot)) +
+  plot_layout(ncol = 1, guides = "collect") +
+  plot_annotation(
+   # title = paste0("Filtered ( nMDS Stress = ", round(nmds_filtered$stress, 3), ")"),
+    tag_levels ='A'
+      #tag_levels = list(c("B", "C", "D"))
+  ) &
+  theme(legend.position = "none")
+ 
+ print(combined_plot)
+ pdf(here("Plots", "NMDS_combined.pdf"), width = 5, height = 13.33)
+ grid.newpage()
+ grid.draw(combined_plot)
+ dev.off()
 # 
 # ggsave(
 #   filename = here("Plots", paste0("Fig4_nMDS_filtered_top10",".png")),
@@ -554,3 +581,6 @@ kplot5 <- plot_nmds_k(5)
 # 
 # # 3. Print your plot object directly
 # print(p)
+
+cat("p <= 0.05:", sum(ef_filtered2$vectors$pvals <= 0.05), "\n")
+cat("p <= 0.001:", sum(ef_filtered2$vectors$pvals <= 0.001), "\n")
