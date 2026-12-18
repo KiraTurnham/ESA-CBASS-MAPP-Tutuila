@@ -173,10 +173,10 @@ theme_coral_pub <- function(base_size = 12) {
     )
 }
 
-# ann_colors <- list(
-#   Family  = metric_colors,
-#   Species = species_colors,
-#   K_3     = cluster_colors,
-#   Site    = site_colors
-# )
+ann_colors <- list(
+  Family  = metric_colors,
+  Species = species_colors,
+  K_3     = cluster_colors,
+  Site    = site_colors
+)
 
