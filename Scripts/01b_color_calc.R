@@ -22,6 +22,7 @@ library(broom)
 mandatory_columns()
 rm(list = ls())
 source(here("Scripts/00_visualization_prep.R"))
+load(here("Outputs/iqr_winsor/", "photophys_preprocessed_data2.RData"))
 #####Load and Prep Data-----------------------------
 
 #Load metadata CSV file
@@ -91,22 +92,28 @@ fvfm_and_color <- fvfm_and_color %>%
     Rel_Temperature=Temperature-29
   )
 
-write_csv(fvfm_and_color, here("Outputs", "fvfm_color_df.csv"))
+#write_csv(fvfm_and_color, here("Outputs", "fvfm_color_df.csv"))
+uG <- unique(fvfm_and_color$SampleID_clean)
+lmresults <- NULL
 
-uG=unique(fvfm_and_color$SampleID_clean)
-lmresults=NULL
-#ig=1
-for(ig in 1:length(uG)){
-  thisgenotype=subset(fvfm_and_color,SampleID_clean==uG[ig])
-  thismod=lm(Color_mean~Rel_Temperature,data=thisgenotype)
-  stm=summary(thismod)
-  thismodresults=data.frame(SampleID=uG[ig],Species=thisgenotype$Species[1],
-                            Site=thisgenotype$Site[1],
-                            int=thismod$coefficients[1],slope=thismod$coefficients[2],r2=stm$r.squared,p=stm$coefficients[2,4])
-  lmresults=rbind(lmresults,thismodresults)
-  print(ig)
+for (ig in 1:length(uG)) {
+  thisgenotype <- subset(fvfm_and_color, SampleID_clean == uG[ig])
+  thismod <- lm(Color_mean ~ Rel_Temperature, data = thisgenotype)
+  stm <- summary(thismod)
+  thismodresults <- data.frame(
+    SampleID = uG[ig],
+    Species  = thisgenotype$Species[1],
+    Site     = thisgenotype$Site[1],
+    int      = thismod$coefficients[1],
+    slope    = thismod$coefficients[2],
+    r2       = stm$r.squared,
+    rmse     = sqrt(mean(residuals(thismod)^2)), # true root mean square error in color units
+    rse      = sigma(thismod),                   # residual standard error (df = n - 2)
+    p        = stm$coefficients[2, 4]
+  )
+  lmresults <- rbind(lmresults, thismodresults)
 }
-write_csv(lmresults, here("Outputs", "color_slope.csv"))
+#write_csv(lmresults, here("Outputs", "color_slope.csv"))
 
 lmresults <- lmresults %>%
   mutate(
@@ -134,6 +141,10 @@ color_emm_df <- as.data.frame(species_letters_color) %>%
 
 lmresults <- lmresults %>%
   mutate(Site = factor(as.character(Site), levels = all_sites))
+
+lm_final <- lmresults %>% filter(SampleID %in% df_modeling$SampleID_clean)
+summary(lmresults$rmse)
+summary(lmresults$r2)
 
 g_color <- ggplot(lmresults, aes(x = Species, y = slope)) +
   geom_jitter(
@@ -362,7 +373,7 @@ g_slopes_ribbon <- ggplot(pred_lines, aes(x = Rel_Temperature, y = Color_mean, c
   facet_wrap(~ Species, ncol=4, labeller = as_labeller(species_labels)) +
   labs(
     x = "Relative Temperature (°C)",
-    y = "Color Mean",
+    y = "Mean Pigmentation",
     #subtitle = sprintf("Overall Model R² = %.2f", r2_overall) # Optional: add overall R² here
   ) +
   scale_color_manual(values = species_colors, limits = species_order) +
