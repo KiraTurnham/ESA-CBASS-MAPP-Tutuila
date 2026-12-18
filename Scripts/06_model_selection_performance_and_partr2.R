@@ -264,7 +264,6 @@ run_posthoc_lmm <- function(data, metric_col_name, include_phenotype = FALSE) {
 ph_ed50_spp  <- run_posthoc_lmm(df_modeling, "ED50",        include_phenotype = FALSE)
 ph_color_spp <- run_posthoc_lmm(df_modeling, "color_slope", include_phenotype = FALSE)
 ph_ed50_full <- run_posthoc_lmm(df_modeling, "ED50",        include_phenotype = TRUE)
-all_emms %>% mutate(across(c(emmean, SE), ~ sprintf("%.2f", .x)))
 # --- Combine into clean tables ---
 all_emms <- bind_rows(
   ph_ed50_spp$emms,
