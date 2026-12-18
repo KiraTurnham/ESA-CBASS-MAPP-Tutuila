@@ -4,7 +4,7 @@ library(lmerTest)
 library(MuMIn)
 library(here)
 
-k_selected <- 3 # <-- Change to 3, 4, etc.
+k_selected <- 3 
 load(here("Outputs", "photophys_preprocessed_data2.RData"))
 
 k_col <- paste0("K_", k_selected)
