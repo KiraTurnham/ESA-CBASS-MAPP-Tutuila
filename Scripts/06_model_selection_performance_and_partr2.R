@@ -295,3 +295,53 @@ print(all_contrasts_clean, width = Inf, n = 50)
 # write.csv(bind_rows(table_1a, table_1b), here("Outputs/iqr_winsor/", "Table1_LMM_ANOVA_Variance.csv"), row.names = FALSE)
 # write.csv(all_emms,                      here("Outputs/iqr_winsor/", "Table2_EMMs.csv"),               row.names = FALSE)
 # write.csv(all_contrasts,                 here("Outputs/iqr_winsor/", "TableS2_Posthoc_Tukey.csv"),     row.names = FALSE)
+
+# ------------------------------------------------------------------------------
+# 6. SENSITIVITY CHECK: COMMON 6-TEMPERATURE SUBSET (29, 35, 36, 37, 38, 39 C)
+# ------------------------------------------------------------------------------
+# Loads the combined CSV produced by 01_CBASS_Full_and_Common6_Comparison.R
+ed_6t <- read.csv(here("Data", "EDsdf_all_and_common6.csv")) %>%
+  filter(Dataset == "Common_6") %>%
+  mutate(SampleID_clean = toupper(trimws(SampleID_clean))) %>%
+  dplyr::select(SampleID_clean, ED50_Common_6 = ED50)
+
+# Join onto df_modeling (keeps identical Species, Site, and Phenotype factors)
+df_sens <- df_modeling %>%
+  mutate(SampleID_clean = toupper(trimws(SampleID_clean))) %>%
+  left_join(ed_6t, by = "SampleID_clean")
+
+# 1. Colony-level agreement (Full 7-8 temps vs Common 6 temps)
+cat("\n--- COLONY-LEVEL ED50 AGREEMENT (Full vs. Common 6) ---\n")
+print(
+  df_sens %>%
+    summarise(
+      n            = sum(!is.na(ED50) & !is.na(ED50_Common_6)),
+      r            = cor(ED50, ED50_Common_6, use = "complete.obs"),
+      mean_bias    = mean(ED50_Common_6 - ED50, na.rm = TRUE),
+      mean_abs_dif = mean(abs(ED50_Common_6 - ED50), na.rm = TRUE),
+      max_abs_dif  = max(abs(ED50_Common_6 - ED50), na.rm = TRUE)
+    )
+)
+
+# 2. Reuse your exact Table 1 functions for side-by-side comparison
+table_1b_comp <- bind_rows(
+  get_lmm_table_row(df_sens, "ED50",          include_phenotype = TRUE) %>% mutate(Dataset = "Full (7-8 temps)", .before = 1),
+  get_lmm_table_row(df_sens, "ED50_Common_6", include_phenotype = TRUE) %>% mutate(Dataset = "Common 6 temps",   .before = 1)
+)
+
+cat("\n--- TABLE 1B COMPARISON: FULL vs. COMMON 6 (Species + Phenotype) ---\n")
+print(table_1b_comp, width = Inf)
+
+# 3. Reuse your exact post-hoc function to verify Tukey contrasts hold
+ph_ed50_6t <- run_posthoc_lmm(df_sens, "ED50_Common_6", include_phenotype = TRUE)
+
+cat("\n--- POST-HOC TUKEY CONTRASTS: COMMON 6 (Species + Phenotype) ---\n")
+print(
+  ph_ed50_6t$contrasts %>%
+    mutate(
+      across(c(estimate, SE, t.ratio), ~ round(.x, 3)),
+      df = round(df, 1),
+      p_formatted = ifelse(p.value < 0.001, "< 0.001", sprintf("%.3f", p.value))
+    ),
+  width = Inf
+)
