@@ -140,7 +140,7 @@ plot_k3spp <- ggplot() +
   # Custom Aesthetics & Formatting
   coord_cartesian(ylim = c(y_min_val, y_max_val)) +
   labs(
-    y = expression("ED50" ~ "(°C)"),
+    y = expression(ED[50]~ "(°C)"),
     color = "Species"
   ) +
   
@@ -261,7 +261,7 @@ plot_k3msr <- ggplot() +
   coord_cartesian(ylim = c(y_min_val, y_max_val)) +
   labs(
     x = "Light-Response Phenotype",
-    y = expression("ED50" ~ "(°C)"),
+    y = expression(ED[50]~ "(°C)"),
     color = "Phenotype",
     #shape = "Site"
   ) +

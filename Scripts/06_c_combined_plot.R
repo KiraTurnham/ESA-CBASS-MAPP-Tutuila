@@ -44,8 +44,8 @@ combined_ed50_color <- wrap_plots(
     heights = c(1, 1.05)
   ) +
   plot_annotation(
-    tag_levels = "A",
-    tag_suffix = ")"
+    tag_levels = "a",
+    #tag_suffix = ")"
   ) &
   theme(
     legend.position = "none",
@@ -58,7 +58,7 @@ print(combined_ed50_color)
 ggsave(
   filename = here("Plots", "Fig_ED50_ColorSlope_Combined.png"),
   plot     = combined_ed50_color,
-  width    = 10.5,
+  width    = 8,
   height   = 8,
   dpi      = 300,
   units    = "in"
