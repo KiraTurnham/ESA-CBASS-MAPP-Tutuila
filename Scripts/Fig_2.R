@@ -59,15 +59,15 @@ p_bias <- ggplot(dev_df, aes(x = Nt_f, y = ED50_bias, fill = Nt_f)) +
   geom_boxplot(width = 0.65, outlier.shape = NA, alpha = 0.9, linewidth = 0.45) +
   geom_text(
     data = p_zero_labels,
-    aes(x = Nt_f, y = 0.60, label = sig_label),
+    aes(x = Nt_f, y = 0.8, label = sig_label),
     inherit.aes = FALSE, size = 3.5, fontface = "bold", color = "grey20"
   ) +
   scale_x_discrete(expand = expansion(add = 0.5)) +
   scale_fill_manual(values = pal_4) +
-  coord_cartesian(ylim = c(-0.7, 0.70)) +
+  coord_cartesian(ylim = c(-0.7, 0.75)) +
   labs(
     x = expression("Number of temperature treatments ("*N[t]*")"),
-    y = expression("ED50 bias vs. full series ("*degree*"C)")
+    y = expression(ED[50] ~ "bias vs. full series ("*degree*"C)")
   ) +
   theme_classic(base_size = 15) +
   theme(
@@ -264,7 +264,7 @@ p_drc_bridge <- ggplot() +
                      expand = expansion(mult = c(0, 0.02))) +
   labs(
     x = expression("Temperature ("*degree*"C)"),
-    y = expression("Illustrative "*F[v]/F[m])
+    y = expression("Illustrative" ~ (italic(F)[v] / italic(F)[m]))
   ) +
   theme_classic(base_size = 15) +
   theme(
@@ -275,7 +275,7 @@ p_drc_bridge <- ggplot() +
 # Recommended 2x2 layout (top = methods, bottom = rarefaction results)
 fig2_2x2 <- ((p_profile | p_drc_bridge) / (p_bias | p_fail)) +
   plot_layout(heights = c(1, 1.05)) +
-  plot_annotation(tag_levels = "A") &
+  plot_annotation(tag_levels = "a") &
   theme(plot.tag = element_text(face = "bold", size = 15))
 
 print(fig2_2x2)
