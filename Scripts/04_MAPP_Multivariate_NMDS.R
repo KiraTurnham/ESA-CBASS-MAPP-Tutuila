@@ -116,6 +116,7 @@ ef_filtered2 <- envfit(
 )
 saveRDS(ef_filtered2, here("Outputs/iqr_winsor/", "ef_filtered2.rds"))
 
+#loadRDS(here("Outputs/iqr_winsor/ef_filtered2.rds"))
 nmds_scores2 <- as.data.frame(scores(nmds_filtered, display = "sites")) %>%
   mutate(SampleID_clean = rownames(permanova_matrix_filtered2)) %>%
   left_join(meta_filteredK2, by = "SampleID_clean")
@@ -128,6 +129,15 @@ vector_scores2 <- as.data.frame(scores(ef_filtered2, display = "vectors")) %>%
     p_val = ef_filtered2$vectors$pvals
   ) %>%
   left_join(metric_lookup, by = c("Metric" = "Metric.Name"))
+
+#Filter all metric drivers
+top_vectors <- vector_scores2 %>%
+  filter(p_val < 0.05) %>%
+  arrange(desc(r2)) 
+
+write.csv(top_vectors, file = here("Outputs/iqr_winsor/", "Table_all_sig_vectors.csv"),
+          row.names = FALSE
+)
 
 #Filter top metric drivers
 top_vectors2 <- vector_scores2 %>%
@@ -529,15 +539,12 @@ kplot5 <- plot_nmds_k(5)
 ##########
 combined_plot <- ((spp / kplot / vplot)) +
   plot_layout(ncol = 1, guides = "collect") +
-  plot_annotation(
-   # title = paste0("Filtered ( nMDS Stress = ", round(nmds_filtered$stress, 3), ")"),
-    tag_levels ='A'
-      #tag_levels = list(c("B", "C", "D"))
-  ) &
+  plot_annotation(tag_levels = list(c("b", "c", "d"))) &
   theme(legend.position = "none")
  
  print(combined_plot)
- pdf(here("Plots", "NMDS_combined.pdf"), width = 5, height = 13.33)
+ #pdf(here("Plots", "NMDS_combined.png"), width = 5, height = 13.33)
+ggsave(filename = here("Plots", paste0("combined_plot",".png")), width = 4.5, height = 11)
  grid.newpage()
  grid.draw(combined_plot)
  dev.off()
