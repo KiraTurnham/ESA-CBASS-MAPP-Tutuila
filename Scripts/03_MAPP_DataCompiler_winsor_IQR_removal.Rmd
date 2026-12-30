@@ -158,7 +158,7 @@ names(metric_list) <- path_file(file_list) # Retains raw file names for lookup_d
 photophys_raw <- bind_cols(photophys_meta, as.data.frame(metric_list))
 
 # Save raw compiled photophys dataset
-#write.csv(photophys, file = here("Outputs", "photophys_compiled.csv"), row.names = FALSE)
+write.csv(photophys_raw, file = here("Outputs", "photophys_compiled.csv"), row.names = FALSE)
 
 ```
 
