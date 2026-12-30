@@ -12,12 +12,12 @@ library(patchwork)
 #   "6" = "#7F94A4",
 #   "7" = "#52687A"
 # )
-pal_4 <- c(
-  "4" = "#AEBCC7",
-  "5" = "#AEBCC7",
-  "6" = "#AEBCC7",
-  "7" = "#AEBCC7"
-)
+# pal_4 <- c(
+#   "4" = "#AEBCC7",
+#   "5" = "#AEBCC7",
+#   "6" = "#AEBCC7",
+#   "7" = "#AEBCC7"
+# )
 
 # Option 2 (encodes significance vs. ns):
 # pal_4 <- c("4" = "#708DA8", "5" = "#708DA8", "6" = "#708DA8", "7" = "#D3D6DA")
@@ -42,19 +42,25 @@ pal_4 <- c(
 #   "Good"                           = "#6D8E9B"
 # )
 
+# fit_cols <- c(
+#   "Failed fit"         = "#d1165c", #"black",
+#   "Poor fit"  = "pink",#"khaki1", #F6c531
+#   "Good fit"                           = "#6C7A96"  #"#2dd4bf"  #"#dc8b22"  # #3c5a3c #ABA784
+# )
 fit_cols <- c(
-  "Failed fit (undefined CI)"         = "black",
-  "Poor fit (wide CI / extreme ED50)"  = "#F6c531", #F6c531
-  "Good fit"                           = "#D8DEE3"  # #3c5a3c #ABA784
+  "Failed fit" = "#c80675",
+  "Poor fit"   = "#b8bd34", 
+  "Good fit"   = "#5c7650"  
 )
-
+#c("Failed fit" = "#D90429", "Poor fit" = "#E85D75", "Good fit" = "#6C7A96")
+#d1165c
 # fit_cols <- c(
 #   "Failed (undefined CI)"              = "darkorange",
 #   "Poor fit (wide CI / extreme ED50)"  = "goldenrod",
 #   "Good fit"                           = "black" #"#E5E7EB" or "#DDE1E6"
 # )
 
-p_bias <- ggplot(dev_df, aes(x = Nt_f, y = ED50_bias, fill = Nt_f)) +
+p_bias <- ggplot(dev_df, aes(x = Nt_f, y = ED50_bias)) +
   geom_hline(yintercept = 0, linetype = "dashed", color = "grey35", linewidth = 0.5) +
   geom_boxplot(width = 0.65, outlier.shape = NA, alpha = 0.9, linewidth = 0.45) +
   geom_text(
@@ -63,7 +69,7 @@ p_bias <- ggplot(dev_df, aes(x = Nt_f, y = ED50_bias, fill = Nt_f)) +
     inherit.aes = FALSE, size = 3.5, fontface = "bold", color = "grey20"
   ) +
   scale_x_discrete(expand = expansion(add = 0.5)) +
-  scale_fill_manual(values = pal_4) +
+  #scale_fill_manual(values = pal_4) +
   coord_cartesian(ylim = c(-0.7, 0.75)) +
   labs(
     x = expression("Number of temperature treatments ("*N[t]*")"),
@@ -144,15 +150,26 @@ profile_df <- bind_rows(lapply(temps_refined, function(t_max) {
 #   "38.5" = "#8B1714",
 #   "39"   = "#5E0E0C"
 # )
+#oranges
+# temp_cols <- c(
+#   "29"   = "lightblue",
+#   "35"   = "#F9C08B",
+#   "36"   = "#F59D56",
+#   "37"   = "#ED7D31",
+#   "37.5" = "#DD661C",
+#   "38"   = "#C24E11",
+#   "38.5" = "#9E3B0A",
+#   "39"   = "#732905"
+# )
 temp_cols <- c(
-  "29"   = "lightblue",
-  "35"   = "#F9C08B",
-  "36"   = "#F59D56",
-  "37"   = "#ED7D31",
-  "37.5" = "#DD661C",
-  "38"   = "#C24E11",
-  "38.5" = "#9E3B0A",
-  "39"   = "#732905"
+  "#8AB0D0",
+  "#FEE090", # 35 °C
+  "#FDBE6E", # 36 °C
+  "#F48C42", # 37 °C
+  "#E0532C", # 37.5 °C
+  "#C0272D", # 38 °C
+  "#8A1430", # 38.5 °C
+  "#4A0A26"  # 39 °C
 )
 # =========================================================================
 # 2. PLOT PANEL A: REFINED 8-TANK CBASS PROFILE
@@ -211,22 +228,6 @@ p_profile <- ggplot() +
   )
 
 print(p_profile)
-
-# =========================================================================
-# 3. COMBINE WITH YOUR SIDE-BY-SIDE B (p_bias) & C (p_fail) PANELS
-# =========================================================================
-fig2_full <- (p_profile | p_bias | p_fail) +
-  plot_layout(widths = c(1.15, 1.0, 1.12)) +
-  plot_annotation(tag_levels = "A") &
-  theme(plot.tag = element_text(face = "bold", size = 14))
-
-print(fig2_full)
-ggsave("Outputs/Fig2_Full.png", plot = fig2_full, width = 14, height = 5.2, dpi = 300, bg = "white")
-
-#
-library(ggplot2)
-library(dplyr)
-library(patchwork)
 
 # Idealized 3-parameter log-logistic curve (LL.3, lower asymptote = 0)
 ed50_demo <- 37.9

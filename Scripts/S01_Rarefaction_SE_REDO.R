@@ -345,13 +345,13 @@ fit_class_df <- rarefaction_results %>%
     Nt_f = factor(Nt, levels = 4:8),
     ci_full_width = 2 * ED50ci95,
     fit_category = case_when(
-      !is.finite(ED50ci95) ~ "Failed fit (undefined CI)",
-      !is.finite(ED50) | ED50 < 29 | ED50 > 39 | ci_full_width > 2 ~ "Poor fit (wide CI / extreme ED50)",
+      !is.finite(ED50ci95) ~ "Failed fit",
+      !is.finite(ED50) | ED50 < 29 | ED50 > 39 | ci_full_width > 2 ~ "Poor fit",
       TRUE ~ "Good fit"
     ),
     fit_category = factor(
       fit_category,
-      levels = c("Failed fit (undefined CI)", "Poor fit (wide CI / extreme ED50)", "Good fit")
+      levels = c("Failed fit", "Poor fit", "Good fit")
     )
   ) %>%
   count(Nt_f, fit_category) %>%
@@ -360,11 +360,11 @@ fit_class_df <- rarefaction_results %>%
   ungroup()
 
 # Colorblind-friendly status colors
-fit_cols <- c(
-  "Failed (undefined CI)"              = "#D73027", # red
-  "Poor (wide CI / extreme ED50)"  = "#FDAE61", # amber
-  "Good"                           = "#4575B4"  # blue
-)
+# fit_cols <- c(
+#   "Failed"              = "#D73027", # red
+#   "Poor"  = "#FDAE61", # amber
+#   "Good"                           = "#4575B4"  # blue
+# )
 
 p_fail <- ggplot(fit_class_df, aes(x = Nt_f, y = pct, fill = fit_category)) +
   geom_col(width = 0.65, color = "white", linewidth = 0.4) +
@@ -499,3 +499,4 @@ p_fail <- ggplot(fit_class_df, aes(x = Nt_f, y = pct, fill = fit_category)) +
     legend.margin     = margin(t = 2),
     plot.margin       = margin(t = 2, r = 8, b = 6, l = 6)
   )
+
