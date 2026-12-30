@@ -17,11 +17,44 @@ site_rename_map <- c(
   "11" = "Site 5"
 )
 
+# --- Village / Area Lookup (keyed by original ESA-TUT / OCC-TUT code) ---
+site_village_lookup <- tibble::tribble(
+  ~Site_Code,     ~Village,              ~Ref_Lat,   ~Ref_Lon,
+  "ESA-TUT-001",  "Alofau",              -14.28361,  -170.60696,
+  "ESA-TUT-002",  "Aʻasu",               -14.28964,  -170.75946,
+  "ESA-TUT-003",  "Amanave",             -14.32920,  -170.83196,
+  "ESA-TUT-004",  "Vailoatai/Taputimu",  -14.36102,  -170.78142,
+  "ESA-TUT-005",  "Leone",               -14.33810,  -170.79341,
+  "ESA-TUT-006",  "Leone",               -14.34404,  -170.78910,
+  "ESA-TUT-007",  "Vatia",               -14.24378,  -170.66918,
+  "ESA-TUT-008",  "Faga'itua/Alofau",    -14.27687,  -170.61161,
+  "ESA-TUT-009",  "Futiga/Vaitogi",      -14.36045,  -170.74851,
+  "ESA-TUT-010",  "Amouli",              -14.27898,  -170.58630,
+  "ESA-TUT-011",  "Fogagogo/Tafuna",              -14.33699,  -170.71101,
+  "OCC-TUT-002",  "Vatia/Amalau",        -14.24475,  -170.66008,
+  "OCC-TUT-007",  "Anu'u",               -14.28533,  -170.56400,
+  "OCC-TUT-017",  "Taputimu/Futiga",     -14.36353,  -170.76311,
+  "OCC-TUT-022",  "Fagamalo",            -14.29462,  -170.81200
+)
+
+# Named vector for quick lookup by paper Site label (Sites 1–8)
+village_by_site <- site_village_lookup %>%
+  mutate(
+    Site_orig = ifelse(
+      grepl("^ESA-TUT-", Site_Code),
+      as.character(as.numeric(sub("^ESA-TUT-", "", Site_Code))),
+      NA_character_
+    ),
+    Site = unname(site_rename_map[Site_orig])
+  ) %>%
+  filter(!is.na(Site)) %>%
+  dplyr::select(Site, Site_Code, Village)
+
 prepare_site_metadata <- function(metadata) {
-  if (all(c("Latitude", "Longitude") %in% names(metadata))) {
+  if (all(c("Latitude", "Longitude", "Village") %in% names(metadata))) {
     return(metadata)
   }
-
+  
   geo_metadata <- read.csv(here("Data", "fixed_sites_sdmtmb_predicted_density_2025.csv")) %>%
     mutate(
       Site_orig = gsub(".*-", "", as.character(Site)),
@@ -29,12 +62,12 @@ prepare_site_metadata <- function(metadata) {
     ) %>%
     group_by(Site_orig) %>%
     summarise(
-      Latitude = first(Lat),
+      Latitude  = first(Lat),
       Longitude = first(Long),
-      .groups = "drop"
+      .groups   = "drop"
     )
-
-  metadata %>%
+  
+  out <- metadata %>%
     mutate(
       Site_orig = as.character(Site),
       Site = ifelse(
@@ -42,8 +75,14 @@ prepare_site_metadata <- function(metadata) {
         unname(site_rename_map[Site_orig]),
         Site_orig
       )
-    ) %>%
-    left_join(geo_metadata, by = "Site_orig") %>%
+    )
+  
+  if (!all(c("Latitude", "Longitude") %in% names(out))) {
+    out <- out %>% left_join(geo_metadata, by = "Site_orig")
+  }
+  
+  out %>%
+    left_join(village_by_site, by = "Site") %>%
     dplyr::select(-Site_orig)
 }
 
@@ -68,10 +107,10 @@ site_shapes   <- c(23, 22, 15, 16, 17, 18, 21, 24)
 all_sites     <- paste("Site", 1:8)
 
 species_colors <- c(
-  "AABR" = "#046E8F",
+  "AABR" =   "#046E8F",#"royalblue3",
   "AGLO" = "#83BA75FF",
   "AHYA" = "#D44D5C",
-  "ICRA" = "#462255"
+  "ICRA" = "#462255" #"mediumpurple3" 
 )
 
 species_order  <- c("ICRA", "AGLO", "AABR", "AHYA")
@@ -136,19 +175,19 @@ phenotype_colors4 <- c(
 
 # Metric & Annotation Palettes
 metric_colors <- c(
-  "Quant (Quantum Yield)"             = "green",
-  "Sigma (Antenna Size)"              = "#FCF340",
-  "Connect (Connectivity)"            = "#1F77B4",
-  "Connect (Normalized Curves)"       = "blue",
-  "Tau1 (Transport Kinetics 1)"       = "#17BECF",
-  "Tau2 (Transport Kinetics 2)"       = "#9467BD",
-  "NPQ (Non-Photochemical Quenching)" = "#8C564B",
-  "qP (Photochemical Quenching)"      = "#E377C2",
-  "ABQ (Antenna Bed Quenching)"       = "#FF7F0E",
-  "qm (Max Quenching)"                = "#FF13F0",
-  "OJIP Kinetics (Derivatives)"       = "#98DF8A",
-  "OJIP Ratios & Area"                = "#FFBB78",
-  "Other Metric"                      = "#7F7F7F"
+  "Quant (Quantum Yield)"             = "darkslategray3", #"#5D4827",
+  #"Sigma (Antenna Size)"              = "#FCF340",
+ # "Connect (Connectivity)"            = "#1F77B4",
+ # "Connect (Normalized Curves)"       = "blue",
+  "Tau1 (Transport Kinetics 1)"       = "lightgoldenrod", #"#E1AD01",
+  "Tau2 (Transport Kinetics 2)"       = "cornsilk4",
+  #"NPQ (Non-Photochemical Quenching)" = "#8C564B",
+  #"qP (Photochemical Quenching)"      = "#E377C2",
+  "ABQ (Antenna Bed Quenching)"       = "rosybrown2"# "deeppink3"#"#c19f7f",
+  # "qm (Max Quenching)"                = "#FF13F0",
+  # "OJIP Kinetics (Derivatives)"       = "#98DF8A",
+  # "OJIP Ratios & Area"                = "#FFBB78",
+  # "Other Metric"                      = "#7F7F7F"
 )
 
 
