@@ -240,7 +240,7 @@ print(fig1a)
 
 ggsave(
   filename = here("Outputs", "Fig1a_Tutuila_Map.png"),
-  plot     = p_map,
+  plot     = fig1a,
   width    = 8.5,
   height   = 4.8,
   dpi      = 300,
